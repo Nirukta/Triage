@@ -1,0 +1,16 @@
+pnpm-lock.yaml
+uv.lock
+**/dist
+**/coverage
+**/routeTree.gen.ts
+web/packages/api-client/src/quill.ts
+web/packages/api-client/src/triage.ts
+.venv
+app
+tests
+chaos
+eval
+replays
+data
+infra/grafana/dashboards
+*.md

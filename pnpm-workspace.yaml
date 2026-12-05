@@ -1,0 +1,9 @@
+packages:
+  - web/quill
+  - web/triage
+  - web/packages/*
+
+# pnpm runs no dependency install scripts unless listed here.
+onlyBuiltDependencies:
+  - esbuild
+  - "@tailwindcss/oxide"

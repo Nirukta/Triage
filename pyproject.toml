@@ -1,0 +1,85 @@
+[project]
+name = "triage"
+version = "0.1.0"
+description = "Triage + Quill: one FastAPI process deployed to Render (spec sections 5 and 16)"
+requires-python = ">=3.12,<3.13"
+# Keep this list small: the whole app must idle under 300 MB on a 512 MB Render instance
+# (spec section 16). No LiteLLM, PyTorch or local models.
+dependencies = [
+    "pydantic>=2",
+    "pydantic-settings>=2",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "structlog",
+    "openai",
+    "sqlalchemy[asyncio]>=2",
+    "asyncpg",
+    "uuid-utils",
+    "opentelemetry-api",
+    # Not in spec section 4: needed to read pricing.yaml and prompt YAML files (ADR 0002).
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "pyright",
+    "pytest",
+    "pytest-asyncio",
+    "respx",
+    "pre-commit",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""
+
+[tool.uv.workspace]
+members = ["chaos", "eval"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+# *.md: Ruff also formats Python code blocks in Markdown; docs and the spec are left as written.
+extend-exclude = ["**/migrations/versions", "web", "node_modules", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF", "S"]
+ignore = [
+    "S603", # subprocess call: inputs are built from settings, not user input
+    "S607", # partial executable path (git, pg_dump)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+# ---------------------------------------------------------------- pyright
+[tool.pyright]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+include = ["app", "tests", "chaos", "eval", "infra/scripts"]
+exclude = ["**/node_modules", "**/__pycache__", "**/.venv", "**/migrations/versions"]
+typeCheckingMode = "standard"
+# Spec section 4: strict for app/triage, app/mcp, app/common
+strict = ["app/common", "app/triage", "app/mcp", "tests/common"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--import-mode=importlib -m 'not integration and not chaos'"
+testpaths = ["tests"]
+markers = [
+    "integration: Testcontainers tests (make test-integration)",
+    "chaos: live chaos tests against Render (manual or eval-live.yml), never in CI",
+]

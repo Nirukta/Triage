@@ -1,0 +1,84 @@
+# ci.yml: the `make check` gate, secret scanning, and the image Render will build
+# (docker build + idle-memory test). Later additions: Testcontainers tests (Postgres),
+# import-linter, Trivy, pip-audit and pnpm audit (spec section 16).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - name: Node deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontends (generates route trees)
+        run: pnpm build
+
+      - name: make check
+        run: make check
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker build (same Dockerfile Render builds)
+        run: docker build -t triage:ci .
+
+      - name: Idle memory < 300 MB
+        run: |
+          docker run -d --name triage -p 10000:10000 -e ENV=test -e RENDER_GIT_COMMIT=${{ github.sha }} triage:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:10000/api/health > health.json; then break; fi
+            sleep 2
+          done
+          cat health.json
+          sleep 20  # let the process settle before measuring idle memory
+          curl -fsS http://localhost:10000/api/health > health.json
+          curl -fsS http://localhost:10000/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:10000/quill/ | grep -q '<div id="root">'
+          python3 - <<'EOF'
+          import json
+          body = json.load(open("health.json"))
+          print(body)
+          assert body["deploy_sha"] == "${{ github.sha }}", body
+          assert body["memory_mb"] is not None and body["memory_mb"] < 300, body
+          EOF
+
+      - name: Container logs
+        if: always()
+        run: docker logs triage || true

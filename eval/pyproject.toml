@@ -1,0 +1,12 @@
+[project]
+name = "triage-eval"
+version = "0.1.0"
+description = "Evaluation harness"
+requires-python = ">=3.12,<3.13"
+dependencies = ["triage"]  # imports app.common
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+triage = { workspace = true }
