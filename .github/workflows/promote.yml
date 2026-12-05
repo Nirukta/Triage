@@ -1,0 +1,53 @@
+# promote.yml: after CI passes on main, fast-forward the `deploy` branch (which Render tracks) to
+# that commit (spec section 16). Docs-only changes are not promoted. The first
+# green main commit creates `deploy`. A plain (non-force) push fails if `deploy` has diverged,
+# e.g. a chaos scenario commit is still on it; chaos reset points `deploy` back at main.
+name: promote
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Fast-forward deploy
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --heads origin deploy >/dev/null; then
+            echo "Creating deploy at $SHA"
+            git push origin "$SHA:refs/heads/deploy"
+            exit 0
+          fi
+          git fetch origin deploy
+          if ! git merge-base --is-ancestor origin/deploy "$SHA"; then
+            echo "::error::deploy is not an ancestor of $SHA (chaos commit still on deploy?); not promoting"
+            exit 1
+          fi
+          changed=$(git diff --name-only origin/deploy "$SHA")
+          if [ -z "$changed" ]; then
+            echo "deploy already at $SHA"; exit 0
+          fi
+          if ! echo "$changed" | grep -qvE '^(docs/|.*\.md$)'; then
+            echo "Docs-only change; not promoting"; exit 0
+          fi
+          git push origin "$SHA:refs/heads/deploy"
+          echo "deploy -> $SHA"

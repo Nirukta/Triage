@@ -1,0 +1,33 @@
+# chaos/ and eval/ run from CI or the laptop, never in the image (spec sections 5 and 16).
+# Their pyproject.toml files are kept only so uv can read the workspace.
+chaos/**
+!chaos/pyproject.toml
+eval/**
+!eval/pyproject.toml
+
+.git
+.github
+.env
+.env.*
+prereqs.env
+prereqs.env.example
+backups
+docs
+tests
+infra
+replays
+data
+*.md
+
+**/node_modules
+**/dist
+**/.turbo
+**/__pycache__
+**/*.pyc
+.venv
+.ruff_cache
+.pytest_cache
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
