@@ -1,0 +1,12 @@
+# Notional paid list prices (USD per 1M tokens), keyed by the model ID in LLM_MODEL_*.
+# Calls run on free tiers (NVIDIA build.nvidia.com, GroqCloud); these prices keep cost metrics
+# meaningful (spec section 4). For a model served free on NVIDIA, use the model vendor's own
+# paid list price. Embedding models use input_per_mtok only (output_per_mtok: 0).
+# A model missing from this table costs 0 and logs `pricing_missing`.
+#
+# HUMAN: add one entry per configured model once you have its price. Entry format:
+#   mistralai/mistral-large-4-1t-a52b:
+#     input_per_mtok: <usd>
+#     output_per_mtok: <usd>
+version: 1
+models: {}
