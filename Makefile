@@ -4,12 +4,13 @@
 
 PY := uv run
 
-.PHONY: help install dev check lint typecheck test format test-integration e2e seed seed-replays \
-	migrate openapi chaos eval-replay eval-live backup restore check-prereqs prereqs
+.PHONY: help install dev check lint typecheck test format test-integration e2e static seed seed-replays \
+	migrate index-knowledge knowledge-recall grafana-push grafana-check openapi chaos eval-replay eval-live eval-redteam eval-redteam-release eval-rag eval-detector eval-gate backup restore check-prereqs prereqs
 
 help:
-	@echo "install dev check lint typecheck test format test-integration e2e seed seed-replays"
-	@echo "migrate openapi chaos ARGS=... eval-replay eval-live backup restore FILE=... check-prereqs"
+	@echo "install dev check lint typecheck test format test-integration static e2e seed seed-replays"
+	@echo "migrate index-knowledge knowledge-recall grafana-check grafana-push openapi chaos ARGS=..."
+	@echo "eval-replay eval-live eval-redteam eval-redteam-release eval-rag eval-detector eval-gate backup restore FILE=... check-prereqs"
 
 install:
 	uv sync --all-packages
@@ -21,12 +22,15 @@ check: lint typecheck test
 lint:
 	$(PY) ruff check .
 	$(PY) ruff format --check .
+	$(PY) lint-imports
 	pnpm lint
+	pnpm exec eslint e2e
 	pnpm format:check
 
 typecheck:
 	$(PY) pyright
 	pnpm typecheck
+	pnpm exec tsc -p e2e/tsconfig.json
 
 test:
 	$(PY) pytest
@@ -42,43 +46,90 @@ check-prereqs:
 
 prereqs: check-prereqs
 
-# ---------------------------------------------------------------- not built yet
-# Each target below is a contract from spec section 4; it fails loudly until that feature is built.
+# ---------------------------------------------------------------- app, data and tools
 
 # Backend against the dev Supabase project (.env). Run `pnpm dev` in a second terminal for the
 # frontends (Vite proxies /api and /quill/api to port 8000).
 dev:
-	$(PY) uvicorn app.main:app --reload --port 8000
+	$(PY) python -m app.serve --port 8000
 
+# Integration tests use the dev database from .env (DATABASE_URL); they clean up after themselves.
 test-integration:
-	@echo "make test-integration: not built yet (Testcontainers tests with Postgres; they run in CI)" && exit 1
+	$(PY) pytest -m integration
 
+# Build both frontends and copy them where FastAPI serves them (static/{quill,triage}, as in the image).
+static:
+	pnpm build
+	rm -rf static && mkdir -p static
+	cp -r web/quill/dist static/quill
+	cp -r web/triage/dist static/triage
+
+# Playwright against a running stack: `make static`, then `ENV=dev AUTH_TEST_HOOK=true make dev` in
+# another terminal. E2E_BASE_URL overrides http://localhost:8000. First run: pnpm exec playwright install chromium
 e2e:
-	@echo "make e2e: not built yet (Playwright browser tests)" && exit 1
+	pnpm exec playwright test -c e2e/playwright.config.ts $(ARGS)
 
 seed:
-	@echo "make seed: not built yet (demo documents and users)" && exit 1
+	$(PY) python -m app.seed
 
+# Recorded investigations (replays/*.json) as replay seeds; ARGS="--replace" reloads them.
+# Export one first with: $(PY) python -m app.replays export INC-0042
 seed-replays:
-	@echo "make seed-replays: not built yet (recorded investigations for the demo)" && exit 1
+	$(PY) python -m app.replays load $(ARGS)
 
 migrate:
-	@echo "make migrate: not built yet (Alembic database migrations)" && exit 1
+	$(PY) python -m app.common.migrate upgrade
 
+index-knowledge:
+	$(PY) python -m app.triage.knowledge.indexer
+
+knowledge-recall:
+	$(PY) python -m eval.knowledge.recall
+
+# Dashboards and alert rules (infra/grafana). grafana-check validates the files offline.
+grafana-check:
+	$(PY) python infra/grafana/push.py --dry-run
+
+grafana-push:
+	$(PY) python infra/grafana/push.py --env-file .env
+
+# OpenAPI documents from the FastAPI app, then the generated TypeScript types.
 openapi:
-	@echo "make openapi: not built yet (OpenAPI export and TypeScript clients)" && exit 1
+	$(PY) python -m app.openapi
+	cd web && pnpm --filter @triage/api-client openapi
 
+# Failure injection (spec section 11): make chaos ARGS="list" / ARGS="inject S09 --variant noisy" /
+# ARGS="reset". Needs CHAOS_ALLOWED=true in .env; never run it on Render.
 chaos:
-	@echo "make chaos: not built yet (failure-injection CLI)" && exit 1
+	$(PY) python -m chaos $(ARGS)
 
+# Evaluation (spec section 14). eval-live needs the deployed service with EVAL_RECORD=true and
+# the chaos settings; replay needs recorded cassettes in eval/cassettes. ARGS adds options, e.g.
+# make eval-replay ARGS="--scenarios S01,S09 --agent-mode single".
 eval-replay:
-	@echo "make eval-replay: not built yet (evaluation harness)" && exit 1
+	$(PY) python -m eval.harness replay $(ARGS)
 
 eval-live:
-	@echo "make eval-live: not built yet (evaluation harness)" && exit 1
+	$(PY) python -m eval.harness live $(ARGS)
+
+eval-redteam:
+	$(PY) python -m eval.harness redteam $(ARGS)
+
+# Red-team R5-R7 against a deployed test stack (opens real incidents): ARGS="--target https://..."
+eval-redteam-release:
+	$(PY) python -m eval.redteam.release $(ARGS)
+
+eval-rag:
+	$(PY) python -m eval.quill_rag.run $(ARGS)
+
+eval-detector:
+	$(PY) python -m eval.detector $(ARGS)
+
+eval-gate:
+	$(PY) python -m eval.gate $(ARGS)
 
 backup:
-	@echo "make backup: not built yet (pg_dump of the Supabase database)" && exit 1
+	$(PY) python infra/scripts/backup.py backup
 
 restore:
-	@echo "make restore FILE=...: not built yet (pg_restore into the dev database)" && exit 1
+	$(PY) python infra/scripts/backup.py restore $(FILE)

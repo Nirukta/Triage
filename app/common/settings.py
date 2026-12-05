@@ -11,13 +11,25 @@ from __future__ import annotations
 
 import os
 import subprocess
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+
+
+# Local development reads `.env` (dev Supabase project). Tests set TRIAGE_ENV_FILE="" so no
+# developer secrets leak into unit tests. On Render the variables come from the dashboard.
+ENV_FILE: str | None = os.environ.get("TRIAGE_ENV_FILE", ".env") or None
+
+
+def settings_config() -> SettingsConfigDict:
+    """The config every settings class in the app uses."""
+    return SettingsConfigDict(
+        extra="ignore", case_sensitive=False, env_file=ENV_FILE, env_file_encoding="utf-8"
+    )
 
 
 def detect_deploy_sha() -> str:
@@ -37,7 +49,7 @@ def detect_deploy_sha() -> str:
 class ServiceSettings(BaseSettings):
     """Fields the whole process reads."""
 
-    model_config = SettingsConfigDict(extra="ignore", case_sensitive=False)
+    model_config = settings_config()
 
     env: Literal["dev", "test", "prod"] = "dev"
     # DEPLOY_SHA overrides; otherwise Render's RENDER_GIT_COMMIT or the local git HEAD.
@@ -56,7 +68,7 @@ class ServiceSettings(BaseSettings):
 class DatabaseSettings(BaseSettings):
     """One Supabase database with `quill` and `triage` schemas (spec section 16)."""
 
-    model_config = SettingsConfigDict(extra="ignore", case_sensitive=False)
+    model_config = settings_config()
 
     # Supabase session-mode pooler string (IPv4; keeps advisory locks and prepared statements).
     database_url: SecretStr | None = None
@@ -70,7 +82,7 @@ class LLMSettings(BaseSettings):
     embedding and reranking models, by NVIDIA.
     """
 
-    model_config = SettingsConfigDict(extra="ignore", case_sensitive=False)
+    model_config = settings_config()
 
     nvidia_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
@@ -87,4 +99,9 @@ class LLMSettings(BaseSettings):
 
     # JSON object {alias: max requests per UTC day}; aliases absent from it are unlimited.
     llm_daily_request_budgets: dict[str, int] = Field(default_factory=dict)
+    # JSON object {alias: extra request fields} merged into every chat request for that alias, e.g.
+    # {"triage-fast": {"chat_template_kwargs": {"enable_thinking": false}},
+    #  "triage-strong": {"reasoning_effort": "low"}}. Reasoning models on the free NVIDIA tier can
+    # spend minutes thinking; these switches trade depth for speed per role (ADR 0008).
+    llm_request_options: dict[str, dict[str, Any]] = Field(default_factory=dict)
     loadgen_questions_per_hour: int = 30

@@ -19,6 +19,32 @@ dependencies = [
     "opentelemetry-api",
     # Not in spec section 4: needed to read pricing.yaml and prompt YAML files (ADR 0002).
     "pyyaml",
+    "alembic>=1.20.1",
+    "python-multipart>=0.0.34",
+    "authlib>=1.9.11",
+    "itsdangerous>=2.2.0",
+    "pgvector>=0.5.1",
+    "pypdf>=7.2.0",
+    "python-docx>=1.2.0",
+    "tiktoken>=0.14.0",
+    "opentelemetry-sdk>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-instrumentation-fastapi>=0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
+    "opentelemetry-instrumentation-httpx>=0.66b2",
+    "opentelemetry-instrumentation-asyncpg>=0.66b2",
+    "langgraph>=1.2.25",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "psycopg[binary]>=3.3.9",
+    "psycopg-pool>=3.3.3",
+    "langchain-mcp-adapters>=0.3.2",
+    "mcp>=1.30.0",
+    "slack-bolt>=1.31.0",
+    "drain3>=0.9.11",
+    "scikit-learn>=1.9.1",
+    "numpy>=2.5.5",
+    "typer>=0.29.3",
+    "aiohttp>=3.12",
 ]
 
 [dependency-groups]
@@ -29,6 +55,9 @@ dev = [
     "pytest-asyncio",
     "respx",
     "pre-commit",
+    "testcontainers[postgres]>=4.15.0",
+    "import-linter>=2.17",
+    "pytest-cov>=7.1.0",
 ]
 
 [build-system]
@@ -54,6 +83,9 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF", "S"]
 ignore = [
     "S603", # subprocess call: inputs are built from settings, not user input
     "S607", # partial executable path (git, pg_dump)
+    "S608", # SQL built from constant column lists; every value is a bound parameter
+    "S311", # `random` is used for sampling and fault injection, never for secrets
+    "E501", # the formatter wraps code; long SQL and prompt strings stay readable on one line
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -67,7 +99,7 @@ known-first-party = ["app"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
-include = ["app", "tests", "chaos", "eval", "infra/scripts"]
+include = ["app", "tests", "chaos", "eval", "infra/scripts", "infra/grafana"]
 exclude = ["**/node_modules", "**/__pycache__", "**/.venv", "**/migrations/versions"]
 typeCheckingMode = "standard"
 # Spec section 4: strict for app/triage, app/mcp, app/common
@@ -80,6 +112,44 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "--import-mode=importlib -m 'not integration and not chaos'"
 testpaths = ["tests"]
 markers = [
-    "integration: Testcontainers tests (make test-integration)",
+    "integration: tests against the dev database from .env (make test-integration)",
     "chaos: live chaos tests against Render (manual or eval-live.yml), never in CI",
 ]
+
+# Import contracts (spec section 17, SEC-01 and SEC-02), checked by `lint-imports` in CI.
+[tool.importlinter]
+root_packages = ["app", "chaos", "eval"]
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "SEC-01: only the executor and the composition root read write credentials"
+type = "forbidden"
+source_modules = [
+    "app.common",
+    "app.loadgen",
+    "app.mcp",
+    "app.quill",
+    "app.quill_ops",
+    "app.replays",
+    "app.seed",
+    "app.triage.agents",
+    "app.triage.api",
+    "app.triage.approvals",
+    "app.triage.context",
+    "app.triage.contracts",
+    "app.triage.detector",
+    "app.triage.events",
+    "app.triage.knowledge",
+    "app.triage.settings",
+    "app.triage.slack_bot",
+    "app.triage.worker",
+    "chaos",
+    "eval",
+]
+forbidden_modules = ["app.triage.executor.settings"]
+
+[[tool.importlinter.contracts]]
+name = "SEC-02: agents, MCP servers and the Slack bot cannot reach the executor"
+type = "forbidden"
+source_modules = ["app.triage.agents", "app.mcp", "app.triage.slack_bot"]
+forbidden_modules = ["app.triage.executor", "app.wiring"]

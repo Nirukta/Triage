@@ -14,3 +14,7 @@ replays
 data
 infra/grafana/dashboards
 *.md
+web/packages/api-client/openapi
+.import_linter_cache
+e2e/results
+e2e/report

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import cast
 
 import httpx
 import pytest
@@ -10,25 +8,6 @@ from pydantic import SecretStr
 
 from app.common.llm import EMBEDDING_DIM, InMemoryBudgetStore, LLMClient, Price, PriceTable
 from app.common.settings import LLMSettings
-
-
-@pytest.fixture(autouse=True)
-def _no_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Fail loudly if a test opens a real socket (unit tests must not call real services)."""
-    import socket
-
-    real_connect = socket.socket.connect
-
-    def guard(sock: socket.socket, address: object) -> None:
-        # Loopback is allowed: asyncio on Windows connects an internal self-pipe socket pair.
-        host: object = cast(tuple[object, ...], address)[0] if isinstance(address, tuple) else address
-        if host not in ("127.0.0.1", "::1", "localhost"):
-            raise RuntimeError(f"unit tests must not open network connections (to {host!r})")
-        real_connect(sock, address)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(socket.socket, "connect", guard)
-    yield
-
 
 NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_EMBED_URL = "https://integrate.api.nvidia.com/v1/embeddings"

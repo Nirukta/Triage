@@ -37,6 +37,7 @@ def test_spec_aliases_are_exactly_the_known_set() -> None:
         "fallback-chat",
         "judge",
         "embed-alt",
+        "triage-embed",  # Triage's own alias for the embedding model (ADR 0008)
     }
 
 
@@ -91,3 +92,26 @@ def test_missing_key_names_the_variable() -> None:
         make_provider_client("nvidia", LLMSettings())
     with pytest.raises(ConfigError, match="GROQ_API_KEY is not set"):
         make_provider_client("groq", LLMSettings())
+
+
+def test_request_options_split_standard_and_extra_body(llm_settings: LLMSettings) -> None:
+    from app.common.llm import InMemoryBudgetStore, LLMClient
+
+    settings = llm_settings.model_copy(
+        update={
+            "llm_request_options": {
+                "triage-fast": {"reasoning_effort": "low", "chat_template_kwargs": {"enable_thinking": False}}
+            }
+        }
+    )
+    client = LLMClient(settings, InMemoryBudgetStore())
+    kwargs: dict[str, object] = {"model": "m"}
+    client._apply_request_options("triage-fast", kwargs)  # pyright: ignore[reportPrivateUsage]
+    assert kwargs == {
+        "model": "m",
+        "reasoning_effort": "low",
+        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+    }
+    other: dict[str, object] = {"model": "m"}
+    client._apply_request_options("triage-strong", other)  # pyright: ignore[reportPrivateUsage]
+    assert other == {"model": "m"}
