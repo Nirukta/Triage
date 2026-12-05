@@ -1,0 +1,32 @@
+# Secrets: only *.env.example files are committed
+.env
+.env.*
+!.env.example
+prereqs.env
+
+# Local pg_dump files (make backup)
+backups/
+
+# Ground-truth manifests are never committed or visible to agents
+chaos/manifests/
+
+# Raw (unredacted) cassette recordings
+eval/cassettes/*.raw
+
+# Frontend builds copied in by the Dockerfile
+/static/
+
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+.venv/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
