@@ -17,6 +17,9 @@ export default defineConfig({
       "/quill/api": { target: API_TARGET, changeOrigin: true },
     },
   },
+  // The main chunk holds the shared UI kit (~660 KB raw, ~210 KB gzip); charts and the agent graph are
+  // lazy chunks. The 250 KB gzip budget for the first page is checked separately.
+  build: { chunkSizeWarningLimit: 700 },
   test: {
     environment: "node",
     include: ["tests/**/*.test.{ts,tsx}"],

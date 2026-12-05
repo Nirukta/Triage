@@ -17,6 +17,9 @@ export default defineConfig({
       "/quill/api": { target: API_TARGET, changeOrigin: true },
     },
   },
+  // pdf.js ships a ~1.3 MB worker and the main chunk holds the shared UI kit; the 250 KB gzip budget
+  // for the first page is checked separately.
+  build: { chunkSizeWarningLimit: 1400 },
   test: {
     environment: "node",
     include: ["tests/**/*.test.{ts,tsx}"],

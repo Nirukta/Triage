@@ -10,33 +10,141 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ChaosRouteImport } from './routes/chaos'
+import { Route as EvalRouteImport } from './routes/eval'
+import { Route as KnowledgeRouteImport } from './routes/knowledge'
+import { Route as ReplaysRouteImport } from './routes/replays'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as IncidentsIndexRouteImport } from './routes/incidents.index'
+import { Route as IncidentsIdIndexRouteImport } from './routes/incidents.$id.index'
+import { Route as IncidentsIdPostmortemRouteImport } from './routes/incidents.$id.postmortem'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChaosRoute = ChaosRouteImport.update({
+  id: '/chaos',
+  path: '/chaos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EvalRoute = EvalRouteImport.update({
+  id: '/eval',
+  path: '/eval',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KnowledgeRoute = KnowledgeRouteImport.update({
+  id: '/knowledge',
+  path: '/knowledge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReplaysRoute = ReplaysRouteImport.update({
+  id: '/replays',
+  path: '/replays',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IncidentsIndexRoute = IncidentsIndexRouteImport.update({
+  id: '/incidents/',
+  path: '/incidents/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IncidentsIdIndexRoute = IncidentsIdIndexRouteImport.update({
+  id: '/incidents/$id/',
+  path: '/incidents/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IncidentsIdPostmortemRoute = IncidentsIdPostmortemRouteImport.update({
+  id: '/incidents/$id/postmortem',
+  path: '/incidents/$id/postmortem',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/chaos': typeof ChaosRoute
+  '/eval': typeof EvalRoute
+  '/knowledge': typeof KnowledgeRoute
+  '/replays': typeof ReplaysRoute
+  '/settings': typeof SettingsRoute
+  '/incidents/': typeof IncidentsIndexRoute
+  '/incidents/$id/postmortem': typeof IncidentsIdPostmortemRoute
+  '/incidents/$id/': typeof IncidentsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/chaos': typeof ChaosRoute
+  '/eval': typeof EvalRoute
+  '/knowledge': typeof KnowledgeRoute
+  '/replays': typeof ReplaysRoute
+  '/settings': typeof SettingsRoute
+  '/incidents': typeof IncidentsIndexRoute
+  '/incidents/$id/postmortem': typeof IncidentsIdPostmortemRoute
+  '/incidents/$id': typeof IncidentsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/chaos': typeof ChaosRoute
+  '/eval': typeof EvalRoute
+  '/knowledge': typeof KnowledgeRoute
+  '/replays': typeof ReplaysRoute
+  '/settings': typeof SettingsRoute
+  '/incidents/': typeof IncidentsIndexRoute
+  '/incidents/$id/postmortem': typeof IncidentsIdPostmortemRoute
+  '/incidents/$id/': typeof IncidentsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/chaos'
+    | '/eval'
+    | '/knowledge'
+    | '/replays'
+    | '/settings'
+    | '/incidents/'
+    | '/incidents/$id/postmortem'
+    | '/incidents/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/chaos'
+    | '/eval'
+    | '/knowledge'
+    | '/replays'
+    | '/settings'
+    | '/incidents'
+    | '/incidents/$id/postmortem'
+    | '/incidents/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/chaos'
+    | '/eval'
+    | '/knowledge'
+    | '/replays'
+    | '/settings'
+    | '/incidents/'
+    | '/incidents/$id/postmortem'
+    | '/incidents/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ChaosRoute: typeof ChaosRoute
+  EvalRoute: typeof EvalRoute
+  KnowledgeRoute: typeof KnowledgeRoute
+  ReplaysRoute: typeof ReplaysRoute
+  SettingsRoute: typeof SettingsRoute
+  IncidentsIndexRoute: typeof IncidentsIndexRoute
+  IncidentsIdPostmortemRoute: typeof IncidentsIdPostmortemRoute
+  IncidentsIdIndexRoute: typeof IncidentsIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +156,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chaos': {
+      id: '/chaos'
+      path: '/chaos'
+      fullPath: '/chaos'
+      preLoaderRoute: typeof ChaosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/eval': {
+      id: '/eval'
+      path: '/eval'
+      fullPath: '/eval'
+      preLoaderRoute: typeof EvalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/knowledge': {
+      id: '/knowledge'
+      path: '/knowledge'
+      fullPath: '/knowledge'
+      preLoaderRoute: typeof KnowledgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/replays': {
+      id: '/replays'
+      path: '/replays'
+      fullPath: '/replays'
+      preLoaderRoute: typeof ReplaysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/incidents/': {
+      id: '/incidents/'
+      path: '/incidents'
+      fullPath: '/incidents/'
+      preLoaderRoute: typeof IncidentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/incidents/$id/': {
+      id: '/incidents/$id/'
+      path: '/incidents/$id'
+      fullPath: '/incidents/$id/'
+      preLoaderRoute: typeof IncidentsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/incidents/$id/postmortem': {
+      id: '/incidents/$id/postmortem'
+      path: '/incidents/$id/postmortem'
+      fullPath: '/incidents/$id/postmortem'
+      preLoaderRoute: typeof IncidentsIdPostmortemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ChaosRoute: ChaosRoute,
+  EvalRoute: EvalRoute,
+  KnowledgeRoute: KnowledgeRoute,
+  ReplaysRoute: ReplaysRoute,
+  SettingsRoute: SettingsRoute,
+  IncidentsIndexRoute: IncidentsIndexRoute,
+  IncidentsIdPostmortemRoute: IncidentsIdPostmortemRoute,
+  IncidentsIdIndexRoute: IncidentsIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,3 +1,20 @@
 @import "tailwindcss";
 @import "@triage/ui/styles.css";
 @source "../../packages/ui/src";
+
+/* Print stylesheet: postmortems print as a clean document (navigation and controls hidden). */
+@media print {
+  aside,
+  header,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
