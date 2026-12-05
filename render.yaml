@@ -30,8 +30,6 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
-      - key: FALLBACK_BASE_URL
-        value: https://api.groq.com/openai/v1
       - key: LLM_MODEL_STRONG
         sync: false
       - key: LLM_MODEL_FAST
@@ -48,8 +46,12 @@ services:
         sync: false
       - key: LLM_DAILY_REQUEST_BUDGETS
         sync: false
+      - key: LLM_REQUEST_OPTIONS
+        sync: false
       - key: LOADGEN_QUESTIONS_PER_HOUR
         value: "30"
+      - key: LOADGEN_ENABLED
+        value: "true"
 
       # --- Grafana Cloud
       - key: OTEL_EXPORTER_OTLP_ENDPOINT
@@ -127,6 +129,12 @@ services:
       - key: SLACK_INCIDENTS_CHANNEL
         sync: false
 
+      # --- chaos runner (optional: `chaos serve` on a laptop behind a tunnel)
+      - key: CHAOS_RUNNER_URL
+        sync: false
+      - key: CHAOS_RUNNER_TOKEN
+        sync: false
+
       # --- safety switches and ablations (safe defaults; flipped in the dashboard)
       - key: TRIAGE_ACTIONS_ENABLED
         value: "false"
@@ -142,3 +150,5 @@ services:
         value: "true"
       - key: INCIDENT_TOKEN_BUDGET
         value: "150000"
+      - key: EVAL_RECORD # true during eval-live runs, to record replay cassettes
+        value: "false"

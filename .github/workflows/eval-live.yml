@@ -1,0 +1,84 @@
+# eval-live.yml (spec section 16): the live benchmark against the Render service. For each case:
+# inject (chaos CLI), wait for Triage to open and decide the incident, approve through the
+# benchmark channel, verify, score, reset. Results are checkpointed after every case in
+# triage.eval_runs/eval_results, so a run that hits the 6-hour job limit resumes with `run`.
+#
+# Needs repository secrets: CHAOS_TARGET_URL (the Render URL), DATABASE_URL (prod Supabase pooler),
+# QUILL_OPS_CHAOS_TOKEN, QUILL_OPS_WRITE_TOKEN, QUILL_ADMIN_TOKEN, GITHUB_DEPLOY_TOKEN,
+# RENDER_API_KEY, RENDER_SERVICE_ID, NVIDIA_API_KEY, GROQ_API_KEY, GRAFANA_PROM_URL,
+# GRAFANA_PROM_USER, GRAFANA_READ_TOKEN.
+name: eval-live
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "Scenarios (all, or e.g. S01,S04,S11,S12)"
+        default: all
+      variants:
+        description: "Variants (clean,noisy,compound)"
+        default: clean
+      repeats:
+        description: "Repeats per scenario and variant"
+        default: "1"
+      batch:
+        description: "Stop after this many new cases (24 fits in the job limit)"
+        default: "24"
+      run:
+        description: "Resume this run id (empty starts a new run)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # One live benchmark at a time: scenarios break the shared service.
+  group: eval-live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      CHAOS_ALLOWED: "true"
+      CHAOS_TARGET_URL: ${{ secrets.CHAOS_TARGET_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      QUILL_OPS_CHAOS_TOKEN: ${{ secrets.QUILL_OPS_CHAOS_TOKEN }}
+      QUILL_OPS_WRITE_TOKEN: ${{ secrets.QUILL_OPS_WRITE_TOKEN }}
+      QUILL_ADMIN_TOKEN: ${{ secrets.QUILL_ADMIN_TOKEN }}
+      GITHUB_REPO: ${{ github.repository }}
+      GITHUB_DEPLOY_TOKEN: ${{ secrets.GITHUB_DEPLOY_TOKEN }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GRAFANA_PROM_URL: ${{ secrets.GRAFANA_PROM_URL }}
+      GRAFANA_PROM_USER: ${{ secrets.GRAFANA_PROM_USER }}
+      GRAFANA_READ_TOKEN: ${{ secrets.GRAFANA_READ_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+
+      - name: Live benchmark
+        run: |
+          args=(--scenarios "${{ inputs.scenarios }}" --variants "${{ inputs.variants }}"
+                --repeats "${{ inputs.repeats }}" --batch "${{ inputs.batch }}")
+          if [ -n "${{ inputs.run }}" ]; then args+=(--run "${{ inputs.run }}"); fi
+          uv run python -m eval.harness live "${args[@]}"
+
+      - name: Always leave the service clean
+        if: always()
+        run: uv run python -m chaos reset || true
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-live-reports
+          path: eval/reports/
+          if-no-files-found: ignore

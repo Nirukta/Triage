@@ -1,6 +1,5 @@
-# ci.yml: the `make check` gate, secret scanning, and the image Render will build
-# (docker build + idle-memory test). Later additions: Testcontainers tests (Postgres),
-# import-linter, Trivy, pip-audit and pnpm audit (spec section 16).
+# ci.yml (spec section 16): the `make check` gate, integration tests against Postgres, import
+# contracts, supply-chain scans, and the image Render will build (docker build, Trivy, idle memory).
 name: ci
 
 on:
@@ -38,8 +37,45 @@ jobs:
       - name: Build frontends (generates route trees)
         run: pnpm build
 
-      - name: make check
+      - name: make check (Ruff, pyright, pytest, ESLint, tsc, Vitest, Prettier)
         run: make check
+
+      - name: Import contracts and runtime import check (SEC-01, SEC-02)
+        run: bash infra/scripts/netcheck.sh
+
+      - name: Generated API types are up to date
+        run: |
+          make openapi
+          git diff --exit-code -- web/packages/api-client
+
+  integration:
+    # Postgres with pgvector as a service container (the laptop has no Docker; see ADR 0009).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+      - name: Migrate (and test the downgrade path)
+        run: |
+          uv run python -m app.common.migrate upgrade
+          uv run python -m app.common.migrate downgrade 0001
+          uv run python -m app.common.migrate upgrade
+      - name: Integration tests
+        run: uv run pytest -m integration
 
   secrets:
     runs-on: ubuntu-latest
@@ -51,6 +87,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: pip-audit (locked runtime dependencies)
+        run: |
+          uv export --frozen --no-dev --all-packages --no-emit-workspace --format requirements-txt -o requirements.txt
+          uvx pip-audit --strict --disable-pip -r requirements.txt
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: pnpm audit (high and critical)
+        run: pnpm audit --audit-level high
+      - name: Trivy filesystem scan (critical fails)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
   image:
     runs-on: ubuntu-latest
     steps:
@@ -58,6 +118,17 @@ jobs:
 
       - name: docker build (same Dockerfile Render builds)
         run: docker build -t triage:ci .
+
+      - name: Runs as a non-root user (SEC-14)
+        run: test "$(docker run --rm --entrypoint id triage:ci -u)" != "0"
+
+      - name: Trivy image scan (critical fails)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: triage:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
 
       - name: Idle memory < 300 MB
         run: |
