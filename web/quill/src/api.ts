@@ -57,12 +57,15 @@ export function useMe() {
 export function useDocuments(q?: string, tag?: string) {
   return useQuery({
     queryKey: keys.documents(q, tag),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       // Pages of 50: follow the cursor so the library shows everything (the demo corpus is ~50).
       const items: QuillDocument[] = [];
       let cursor: string | null | undefined;
       for (let i = 0; i < 10; i++) {
-        const page = await client.request<DocumentList>(`${API}/documents`, { query: { q, tag, cursor } });
+        const page = await client.request<DocumentList>(`${API}/documents`, {
+          query: { q, tag, cursor },
+          signal,
+        });
         items.push(...page.items);
         cursor = page.next_cursor;
         if (!cursor) break;
@@ -112,7 +115,7 @@ export function useDeleteDocument() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => client.request<undefined>(`${API}/documents/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
+    onSuccess: () => refreshDocuments(qc),
   });
 }
 
@@ -161,4 +164,14 @@ export function uploadDocument(
     };
     xhr.send(form);
   });
+}
+
+/**
+ * Refetch the library after a change. A first load that is still paging started before the
+ * change, so it is cancelled first: invalidating alone would join that in-flight fetch (a query
+ * with no data yet is deduplicated, not restarted) and the new document would never appear.
+ */
+export async function refreshDocuments(qc: QueryClient): Promise<void> {
+  await qc.cancelQueries({ queryKey: ["documents"] });
+  await qc.invalidateQueries({ queryKey: ["documents"] });
 }

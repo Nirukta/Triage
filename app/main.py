@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -282,6 +283,9 @@ def create_app(
         for router in services.extra.get("routers", []):
             app.include_router(router)
     app.middleware("http")(http_metrics_middleware)
+    # Outermost: compress JSON and the frontend bundles. Starlette never compresses
+    # text/event-stream, so SSE streams still flush event by event.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.include_router(_frontend_router(static_dir or Path(os.environ.get("STATIC_DIR", DEFAULT_STATIC_DIR))))
     return app
 

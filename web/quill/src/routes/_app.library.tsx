@@ -24,7 +24,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FileText, LayoutGrid, List, Trash2, Upload } from "lucide-react";
 import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { uploadDocument, useDeleteDocument, useDocuments } from "../api";
+import { refreshDocuments, uploadDocument, useDeleteDocument, useDocuments } from "../api";
 import { LiveStatus } from "../features/library/DocumentStatus";
 import { useDebounced } from "../features/library/useDebounced";
 
@@ -205,7 +205,7 @@ function useUploads() {
       })
         .then(async () => {
           setUploads((u) => u.filter((x) => x.key !== key));
-          await qc.invalidateQueries({ queryKey: ["documents"] });
+          await refreshDocuments(qc);
         })
         .catch((err: unknown) => {
           const message = err instanceof Error ? err.message : "Upload failed";

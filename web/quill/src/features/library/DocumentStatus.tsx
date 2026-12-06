@@ -4,7 +4,7 @@ import { StatusBadge, toast } from "@triage/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { API, client } from "../../api";
+import { API, client, refreshDocuments } from "../../api";
 import { isFinal } from "./status";
 
 export function LiveStatus({ doc }: { doc: QuillDocument }) {
@@ -26,7 +26,7 @@ export function LiveStatus({ doc }: { doc: QuillDocument }) {
           tone: "error",
         });
       }
-      if (isFinal(next) || next === "deleted") void qc.invalidateQueries({ queryKey: ["documents"] });
+      if (isFinal(next) || next === "deleted") void refreshDocuments(qc);
     },
   });
   return <StatusBadge status={live ? status : doc.status} />;
