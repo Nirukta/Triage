@@ -1,0 +1,8 @@
+# Fake credentials used as test input for the redaction tests (tests/mcp/test_redact.py).
+# Listed one by one so any other finding, in this file or elsewhere, still fails the scan.
+a0a424dcbb0b0683954d2274a2598080a6c09b0d:tests/mcp/test_redact.py:grafana-cloud-api-token:16
+a0a424dcbb0b0683954d2274a2598080a6c09b0d:tests/mcp/test_redact.py:generic-api-key:19
+a0a424dcbb0b0683954d2274a2598080a6c09b0d:tests/mcp/test_redact.py:generic-api-key:48
+tests/mcp/test_redact.py:grafana-cloud-api-token:16
+tests/mcp/test_redact.py:generic-api-key:19
+tests/mcp/test_redact.py:generic-api-key:48
