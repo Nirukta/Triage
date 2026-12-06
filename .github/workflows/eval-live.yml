@@ -3,6 +3,8 @@
 # benchmark channel, verify, score, reset. Results are checkpointed after every case in
 # triage.eval_runs/eval_results, so a run that hits the 6-hour job limit resumes with `run`.
 #
+# suite=chaos runs tests/chaos/test_live_scenarios.py instead of the benchmark.
+#
 # Needs repository secrets: CHAOS_TARGET_URL (the Render URL), DATABASE_URL (prod Supabase pooler),
 # QUILL_OPS_CHAOS_TOKEN, QUILL_OPS_WRITE_TOKEN, QUILL_ADMIN_TOKEN, GITHUB_DEPLOY_TOKEN,
 # RENDER_API_KEY, RENDER_SERVICE_ID, NVIDIA_API_KEY, GROQ_API_KEY, GRAFANA_PROM_URL,
@@ -12,6 +14,11 @@ name: eval-live
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: "benchmark (score Triage) or chaos (check every scenario injects and resets)"
+        type: choice
+        options: [benchmark, chaos]
+        default: benchmark
       scenarios:
         description: "Scenarios (all, or e.g. S01,S04,S11,S12)"
         default: all
@@ -64,7 +71,17 @@ jobs:
       - name: Python deps
         run: uv sync --all-packages --locked
 
+      - name: Live chaos tests (inject, signals within 5 min, reset within 15 min)
+        if: inputs.suite == 'chaos'
+        run: |
+          args=(-m chaos tests/chaos/test_live_scenarios.py -v)
+          if [ "${{ inputs.scenarios }}" != "all" ]; then
+            args+=(-k "$(echo '${{ inputs.scenarios }}' | sed 's/,/ or /g')")
+          fi
+          uv run pytest "${args[@]}"
+
       - name: Live benchmark
+        if: inputs.suite == 'benchmark'
         run: |
           args=(--scenarios "${{ inputs.scenarios }}" --variants "${{ inputs.variants }}"
                 --repeats "${{ inputs.repeats }}" --batch "${{ inputs.batch }}")
