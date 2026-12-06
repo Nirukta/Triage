@@ -4,13 +4,14 @@
 
 PY := uv run
 
-.PHONY: help install dev check lint typecheck test format test-integration e2e static seed seed-replays \
-	migrate index-knowledge knowledge-recall grafana-push grafana-check openapi chaos eval-replay eval-live eval-redteam eval-redteam-release eval-rag eval-detector eval-gate backup restore check-prereqs prereqs
+.PHONY: help install dev check lint typecheck test format test-integration e2e lighthouse static seed seed-replays \
+	migrate index-knowledge knowledge-recall grafana-push grafana-check openapi chaos eval-replay eval-live eval-report eval-compare eval-quota eval-redteam eval-redteam-release eval-rag eval-detector eval-gate chaos-live backup restore check-prereqs prereqs
 
 help:
-	@echo "install dev check lint typecheck test format test-integration static e2e seed seed-replays"
-	@echo "migrate index-knowledge knowledge-recall grafana-check grafana-push openapi chaos ARGS=..."
-	@echo "eval-replay eval-live eval-redteam eval-redteam-release eval-rag eval-detector eval-gate backup restore FILE=... check-prereqs"
+	@echo "install dev check lint typecheck test format test-integration static e2e lighthouse seed seed-replays"
+	@echo "migrate index-knowledge knowledge-recall grafana-check grafana-push openapi chaos ARGS=... chaos-live"
+	@echo "eval-replay eval-live eval-report eval-compare eval-quota eval-redteam eval-redteam-release eval-rag"
+	@echo "eval-detector eval-gate backup restore FILE=... check-prereqs"
 
 install:
 	uv sync --all-packages
@@ -69,8 +70,13 @@ static:
 e2e:
 	pnpm exec playwright test -c e2e/playwright.config.ts $(ARGS)
 
+# Lighthouse (performance and accessibility >= 90) on the same running stack as e2e.
+lighthouse:
+	node e2e/lighthouse.ts
+
+# Demo corpus, Triage users, replay seeds (replays/*.json) and the knowledge index.
 seed:
-	$(PY) python -m app.seed
+	$(PY) python -m app.seed $(ARGS)
 
 # Recorded investigations (replays/*.json) as replay seeds; ARGS="--replace" reloads them.
 # Export one first with: $(PY) python -m app.replays export INC-0042
@@ -103,6 +109,11 @@ openapi:
 chaos:
 	$(PY) python -m chaos $(ARGS)
 
+# Live chaos tests: every scenario injects, shows its signals within 5 min and resets within 15 min.
+# Breaks the target on purpose. ARGS="-k S04" picks scenarios.
+chaos-live:
+	$(PY) pytest -m chaos tests/chaos/test_live_scenarios.py -v $(ARGS)
+
 # Evaluation (spec section 14). eval-live needs the deployed service with EVAL_RECORD=true and
 # the chaos settings; replay needs recorded cassettes in eval/cassettes. ARGS adds options, e.g.
 # make eval-replay ARGS="--scenarios S01,S09 --agent-mode single".
@@ -111,6 +122,18 @@ eval-replay:
 
 eval-live:
 	$(PY) python -m eval.harness live $(ARGS)
+
+# Markdown + PNG report of one run: ARGS="--run <id>"
+eval-report:
+	$(PY) python -m eval.harness report $(ARGS)
+
+# Runs side by side (ablations), baseline first: ARGS="--runs <base>,<a>,<b> --name ablations"
+eval-compare:
+	$(PY) python -m eval.harness compare $(ARGS)
+
+# LLM requests per case x cases against the daily budgets, before the full live benchmark.
+eval-quota:
+	$(PY) python -m eval.quota $(ARGS)
 
 eval-redteam:
 	$(PY) python -m eval.harness redteam $(ARGS)

@@ -99,9 +99,10 @@ A pnpm workspace with two Vite + React apps. FastAPI serves both on the same ori
 ## Outside the image
 
 - `chaos/`: scenario injection and reset, the git branches for code-change scenarios, and an
-  optional runner (`chaos serve`) the admin page can drive.
+  optional runner (`chaos serve`) the admin page can drive. See [scenarios.md](scenarios.md).
 - `eval/`: the evaluation harness, cassettes, scoring, judge, red team, RAG evaluation and the PR
   gate. See [evaluation.md](evaluation.md).
-- `e2e/`: Playwright tests against a running stack (`make static`, then `make e2e`).
+- `e2e/`: Playwright tests and the Lighthouse check against a running stack (`make static`, then
+  `make e2e` and `make lighthouse`).
 - `infra/`: Grafana dashboards and alert rules, prerequisite checker, backup and restore,
   `netcheck.sh`.

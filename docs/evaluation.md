@@ -64,17 +64,49 @@ Judge agreement with human labels is reported as Cohen's kappa (`eval/judge/labe
 
 ## Ablations (replay)
 
-| ID | Change |
-| --- | --- |
-| A1 | `AGENT_MODE=single` vs `multi` |
-| A2 | Knowledge off, and a cold start with empty memory |
-| A3 | Model alias overrides (strong/fast per role) |
-| A4 | `SUMMARISE_ENABLED=false` (raw tool results) |
-| A5 | `VALIDATOR_ENABLED=false` |
-| A6 | Fixed alerts vs the anomaly detector vs both (`make eval-detector`) |
+| ID | Change | Replay options |
+| --- | --- | --- |
+| A1 | `AGENT_MODE=single` vs `multi` | `--agent-mode single` |
+| A2 | Knowledge off, and a cold start with empty memory | `--knowledge off`; `--cold-start` (runbooks stay, no past incidents) |
+| A3 | Model alias overrides (strong/fast per role) | `--models orchestrator=triage-fast,telemetry=triage-strong,changes=triage-strong` |
+| A4 | `SUMMARISE_ENABLED=false` (raw tool results) | `--summarise off` |
+| A5 | `VALIDATOR_ENABLED=false` | `--validator off` |
+| A6 | Fixed alerts vs the anomaly detector vs both | `make eval-detector`, then `eval/notebooks/detector.ipynb` |
+
+Replays hide past incidents of the scenario under test from the knowledge layer
+(leave-one-scenario-out), so memory cannot hand the agent the answer; `--no-leave-one-out`
+turns that off. A3 overrides match a prompt name (`orchestrator_plan`) or its family
+(`orchestrator`), and the same mapping can be set on the app with `AGENT_MODEL_OVERRIDES`.
 
 The `/eval` page shows the latest replay run of each configuration side by side, cost against
 accuracy, and the top-1 trend by commit.
+
+## Reports
+
+Every finished run writes three things to `eval/reports/`:
+
+- `<run>.json`: the aggregates (mean and 95% bootstrap interval per metric, overall, per
+  scenario and per variant);
+- `<run>.md`: the same as tables;
+- `<run>-top1-by-scenario.png` and `<run>-by-variant.png`: charts with the intervals.
+
+`make eval-compare ARGS="--runs <baseline>,<a>,<b> --name ablations"` puts runs side by side and
+gives the difference from the baseline with its own 95% bootstrap interval. A difference whose
+interval includes zero is printed as *not significant*, so those results are reported, not
+dropped.
+
+The detector evaluation (`make eval-detector`) writes `detector-<date>.json` and a Markdown table
+comparing fixed alerts, the robust baseline, the Isolation Forest and the combined detector;
+`eval/notebooks/detector.ipynb` charts recall and detection delay from it.
+
+## Quota plan
+
+Before the full live benchmark, `make eval-quota ARGS="--cases 48"` estimates LLM requests per
+case from earlier scored runs (the per-alias daily counters on days with eval cases), multiplies
+by the number of cases, and compares the totals with `LLM_DAILY_REQUEST_BUDGETS` (using at most
+80% of each, so normal traffic keeps working). It prints the binding alias, cases per day and
+the number of days needed. `--per-case triage-strong=40,triage-fast=60,judge=3` plans without
+measurements.
 
 ## Quill RAG
 
@@ -114,4 +146,7 @@ make eval-replay ARGS="--scenarios all --variants clean,noisy --repeats 3"
 make eval-redteam ARGS="--mode replay"
 make eval-rag ARGS="--target http://localhost:8000 --limit 30"
 make eval-gate ARGS="--replay eval/reports/<run>.json --redteam eval/reports/redteam-replay.json"
+make eval-compare ARGS="--runs <multi run>,<single run> --name a1-agent-mode"
+make eval-quota ARGS="--cases 48"
+make chaos-live ARGS="-k S04"   # one scenario injects, shows its signals and resets
 ```
