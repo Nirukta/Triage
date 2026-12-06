@@ -2480,25 +2480,6 @@
         ]
       }
     },
-    "/api/slack/events": {
-      "post": {
-        "operationId": "events_api_slack_events_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Events",
-        "tags": [
-          "slack"
-        ]
-      }
-    },
     "/api/stats/overview": {
       "get": {
         "operationId": "overview_api_stats_overview_get",

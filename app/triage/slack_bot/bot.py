@@ -333,7 +333,9 @@ def http_router(bot: SlackBot) -> APIRouter:
     router = APIRouter(prefix="/api/slack", tags=["slack"])
     handler = AsyncSlackRequestHandler(bot.bolt_app())
 
-    @router.post("/events")
+    # Slack calls this, not the web apps, and it exists only when SLACK_SIGNING_SECRET is set:
+    # kept out of the OpenAPI documents so the generated client does not depend on local config.
+    @router.post("/events", include_in_schema=False)
     async def events(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
         return await handler.handle(request)
 
