@@ -111,6 +111,10 @@ jobs:
           header: eval-gate
           path: gate.md
 
+      - name: Stop the app (it holds the uv cache lock the cleanup needs)
+        if: always()
+        run: pkill -f "app.serve" && sleep 3 || true
+
       - name: Reports
         if: always()
         uses: actions/upload-artifact@v4
