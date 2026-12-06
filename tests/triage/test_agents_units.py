@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.triage.agents import prompts, validator
 from app.triage.agents.budget import Budgets, BudgetTracker
@@ -169,3 +170,26 @@ def test_clean_report_and_wrap_and_prior() -> None:
     )
     big = {f"e{i}": ev(f"e{i}", "logs").model_copy(update={"finding": "word " * 100}) for i in range(100)}
     assert "older findings omitted" in prior_summary(big, "")
+
+
+async def test_model_overrides_pick_the_alias_per_prompt_or_family() -> None:
+    """Ablation A3: `AGENT_MODEL_OVERRIDES` maps a prompt name or family to a triage alias."""
+    from app.triage.agents.llm import AgentLLM
+
+    plan = prompts.load("orchestrator_plan")
+    telemetry = prompts.load("telemetry")
+    tracker = BudgetTracker("inc1", None, Budgets())
+    client: Any = ScriptedLLM(["{}"])
+    plain = AgentLLM(client, tracker, None)
+    assert plain.alias_for(plan) == plan.model_alias
+
+    swapped = AgentLLM(client, tracker, None, {"orchestrator": "triage-fast", "telemetry": "triage-strong"})
+    assert swapped.alias_for(plan) == "triage-fast"
+    assert swapped.alias_for(telemetry) == "triage-strong"
+    exact = AgentLLM(
+        client, tracker, None, {"orchestrator": "triage-fast", "orchestrator_plan": "triage-strong"}
+    )
+    assert exact.alias_for(plan) == "triage-strong"  # the prompt name wins over the family
+
+    await swapped.call(plan, [{"role": "user", "content": "x"}], role="plan")
+    assert client.calls[0]["alias"] == "triage-fast"

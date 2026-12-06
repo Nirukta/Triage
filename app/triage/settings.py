@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
 from app.common.settings import settings_config
@@ -34,6 +34,11 @@ class TriageSettings(BaseSettings):
     telemetry_tool_calls: int = 12
     changes_tool_calls: int = 10
     single_tool_calls: int = 22
+    # Ablation A3: per-prompt model alias, e.g. {"telemetry": "triage-strong", "orchestrator": "triage-fast"}.
+    # A key matches a prompt name (`orchestrator_plan`) or its family before the first `_` (`orchestrator`).
+    agent_model_overrides: dict[str, Literal["triage-strong", "triage-fast"]] = Field(
+        default_factory=lambda: dict[str, Literal["triage-strong", "triage-fast"]]()
+    )
     # Evaluation: store every tool call in triage.tool_recordings for replay cassettes.
     eval_record: bool = False
 

@@ -52,6 +52,8 @@ class GraphInvestigator:
     knowledge: KnowledgePort | None = None
     notifier: NotifierPort | None = None
     static_tools: dict[str, Sequence[ToolLike]] | None = None  # tests and replay
+    # Evaluation: leave-one-scenario-out recall (past incidents of this family are hidden).
+    recall_exclude_family: str | None = None
 
     @asynccontextmanager
     async def _graph(
@@ -71,7 +73,7 @@ class GraphInvestigator:
         async with self._tools(incident_id) as tools:
             deps = AgentDeps(
                 engine=self.engine,
-                llm=AgentLLM(self.llm, tracker, self.emitter),
+                llm=AgentLLM(self.llm, tracker, self.emitter, self.settings.agent_model_overrides),
                 emitter=self.emitter,
                 budgets=budgets,
                 tracker=tracker,
@@ -82,6 +84,7 @@ class GraphInvestigator:
                 executor=self.executor,
                 knowledge=self.knowledge,
                 notifier=self.notifier,
+                recall_exclude_family=self.recall_exclude_family,
             )
             graph = build_graph(deps).compile(checkpointer=self.checkpointer)
             config: RunnableConfig = {

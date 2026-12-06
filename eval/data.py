@@ -173,6 +173,20 @@ async def results(engine: AsyncEngine, run_id: str) -> list[dict[str, Any]]:
         ]
 
 
+async def run_info(engine: AsyncEngine, run_id: str) -> dict[str, Any]:
+    """The `eval_runs` row (mode, config, git_sha, summary); raises KeyError for an unknown id."""
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text("SELECT mode, config, git_sha, summary FROM triage.eval_runs WHERE id = :r"),
+                {"r": run_id},
+            )
+        ).first()
+    if row is None:
+        raise KeyError(f"no eval run {run_id!r}")
+    return {"mode": row[0], "config": dict(row[1] or {}), "git_sha": row[2], "summary": dict(row[3] or {})}
+
+
 async def finish_run(engine: AsyncEngine, run_id: str, summary: dict[str, Any]) -> None:
     async with engine.begin() as conn:
         await conn.execute(

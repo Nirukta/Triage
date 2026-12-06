@@ -69,10 +69,22 @@ def few_shot_messages(prompt: Prompt) -> list[dict[str, str]]:
 
 
 class AgentLLM:
-    def __init__(self, llm: LLMClient, tracker: BudgetTracker, emitter: StepEmitter | None) -> None:
+    def __init__(
+        self,
+        llm: LLMClient,
+        tracker: BudgetTracker,
+        emitter: StepEmitter | None,
+        overrides: Mapping[str, str] | None = None,
+    ) -> None:
         self.llm = llm
         self.tracker = tracker
         self.emitter = emitter
+        self.overrides = dict(overrides or {})
+
+    def alias_for(self, prompt: Prompt) -> str:
+        """The prompt's alias unless ablation A3 overrides it by prompt name or family."""
+        family = prompt.name.split("_", 1)[0]
+        return self.overrides.get(prompt.name) or self.overrides.get(family) or prompt.model_alias
 
     async def call(
         self,
@@ -87,7 +99,7 @@ class AgentLLM:
         with tracer.start_as_current_span(f"agent.llm/{role}") as span:
             span.set_attributes({"prompt_name": prompt.name, "prompt_version": prompt.prompt_version})
             result = await self.llm.chat(
-                alias or prompt.model_alias,
+                alias or self.alias_for(prompt),
                 messages,
                 feature="triage",
                 prompt_version=prompt.prompt_version,

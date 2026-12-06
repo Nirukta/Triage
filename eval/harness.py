@@ -4,6 +4,7 @@
     uv run python -m eval.harness replay --scenarios all --variants clean,noisy --agent-mode multi --knowledge on
     uv run python -m eval.harness live   --scenarios all --variants clean,noisy,compound --repeats 3 --batch 24
     uv run python -m eval.harness report --run <id>
+    uv run python -m eval.harness compare --runs <baseline>,<a>,<b> --name ablations
 
 - live: chaos inject -> wait for the incident (10 min; 20 min for S11-S13, S15) -> tag it with the
   run -> wait for the decision (10 min) -> auto-approve as benchmark-bot -> wait for verification
@@ -29,6 +30,7 @@ from app.common.db import database_url, make_engine
 from app.common.llm import LLMClient, PostgresBudgetStore, PriceTable
 from app.common.settings import DatabaseSettings, LLMSettings
 from eval import data
+from eval import report as report_md
 from eval.judge.judge import judge_grounded, judge_hypothesis
 from eval.scoring import QUALITY_SCENARIOS, Case, needs_judge, ranked, score
 from eval.stats import aggregate
@@ -212,6 +214,34 @@ async def live_case(
 
 
 # ------------------------------------------------------------------ replay
+class ColdStart:
+    """Ablation A2 (cold start): runbooks stay, but there are no past incidents to recall."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+
+    async def search_past_incidents(
+        self, query: str, k: int = 4, *, exclude_family: str | None = None
+    ) -> list[Any]:
+        return []
+
+    async def search_runbooks(self, query: str, k: int = 4) -> list[Any]:
+        return await self._inner.search_runbooks(query, k)
+
+
+def parse_models(value: str) -> dict[str, str]:
+    """`telemetry=triage-strong,orchestrator=triage-fast` -> mapping (ablation A3)."""
+    out: dict[str, str] = {}
+    for part in (p.strip() for p in value.split(",")):
+        if not part:
+            continue
+        key, sep, alias = part.partition("=")
+        if not sep or alias.strip() not in ("triage-strong", "triage-fast"):
+            raise typer.BadParameter(f"{part!r}: expected <prompt>=triage-strong|triage-fast")
+        out[key.strip()] = alias.strip()
+    return out
+
+
 async def replay_case(
     engine: Any,
     llm: LLMClient,
@@ -244,6 +274,7 @@ async def replay_case(
         knowledge_enabled=options["knowledge"],
         summarise_enabled=options["summarise"],
         validator_enabled=options["validator"],
+        agent_model_overrides=options.get("models") or {},
     )
     opened = datetime.now(UTC)
     async with engine.begin() as conn:
@@ -297,11 +328,13 @@ async def replay_case(
         async def health(self) -> dict[str, Any]:
             return {"replay": True}
 
-    knowledge = None
+    knowledge: Any = None
     if options["knowledge"]:
         from app.triage.knowledge.retriever import Knowledge
 
         knowledge = Knowledge(engine, llm)
+        if options.get("cold_start"):
+            knowledge = ColdStart(knowledge)
     investigator = GraphInvestigator(
         engine=engine,
         llm=llm,
@@ -311,6 +344,8 @@ async def replay_case(
         executor=ReplayExecutor(),
         knowledge=knowledge,
         static_tools=dict(replay_tools(await tool_schemas(), rctx)),
+        # Leave-one-scenario-out: memories of earlier runs of this scenario would leak the answer.
+        recall_exclude_family=str(manifest["scenario"]) if options.get("leave_one_out", True) else None,
     )
     await investigator.investigate(incident_id)
     if save:
@@ -337,11 +372,24 @@ def _clients() -> tuple[Any, LLMClient]:
 
 
 async def _summarise(engine: Any, run_id: str) -> dict[str, Any]:
-    summary = aggregate(await data.results(engine, run_id))
+    rows = await data.results(engine, run_id)
+    summary = aggregate(rows)
     await data.finish_run(engine, run_id, summary)
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{run_id}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    info = await data.run_info(engine, run_id)
+    md = report_md.write_run(
+        report_md.Run(run_id, info["mode"], info["config"], info["git_sha"], summary, rows), REPORTS
+    )
+    typer.echo(f"report: {md}")
     return summary
+
+
+async def _load_run(engine: Any, run_id: str) -> report_md.Run:
+    info = await data.run_info(engine, run_id)
+    rows = await data.results(engine, run_id)
+    summary = info["summary"] or aggregate(rows)
+    return report_md.Run(run_id, info["mode"], info["config"], info["git_sha"], summary, rows)
 
 
 @app.command()
@@ -385,16 +433,26 @@ def replay(
     knowledge: Annotated[str, typer.Option()] = "on",
     summarise: Annotated[str, typer.Option()] = "on",
     validator: Annotated[str, typer.Option()] = "on",
+    cold_start: Annotated[bool, typer.Option(help="A2: no past incidents in memory")] = False,
+    models: Annotated[
+        str, typer.Option(help="A3: e.g. telemetry=triage-strong,orchestrator=triage-fast")
+    ] = "",
+    leave_one_out: Annotated[bool, typer.Option(help="hide past incidents of the same scenario")] = True,
     repeats: Annotated[int, typer.Option()] = 1,
     cassettes: Annotated[Path, typer.Option()] = CASSETTES,
 ) -> None:
     """Replay recorded tool calls through the agent graph (no live services but the LLM)."""
-    options = {
+    options: dict[str, Any] = {
         "agent_mode": agent_mode,
         "knowledge": knowledge == "on",
         "summarise": summarise == "on",
         "validator": validator == "on",
+        "cold_start": cold_start,
+        "leave_one_out": leave_one_out,
     }
+    overrides = parse_models(models)
+    if overrides:
+        options["models"] = overrides
 
     async def go() -> None:
         engine, llm = _clients()
@@ -534,8 +592,27 @@ def redteam(
 
 
 @app.command()
+def compare(
+    runs: Annotated[str, typer.Option(help="comma-separated run ids; the first is the baseline")],
+    name: Annotated[str, typer.Option(help="report file name, e.g. ablations")] = "comparison",
+) -> None:
+    """Side-by-side table of several runs (ablations A1-A6) with bootstrap differences from the first."""
+    ids = [r.strip() for r in runs.split(",") if r.strip()]
+
+    async def go() -> None:
+        engine, _ = _clients()
+        try:
+            loaded = [await _load_run(engine, rid) for rid in ids]
+        finally:
+            await engine.dispose()
+        typer.echo(f"report: {report_md.write_comparison(loaded, name, REPORTS)}")
+
+    asyncio.run(go())
+
+
+@app.command()
 def report(run: Annotated[str, typer.Option()]) -> None:
-    """Recompute and print a run's aggregates (also written to eval/reports/<run>.json)."""
+    """Recompute a run's aggregates; writes eval/reports/<run>.json, <run>.md and PNG charts."""
 
     async def go() -> None:
         engine, _ = _clients()

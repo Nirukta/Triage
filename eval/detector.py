@@ -159,6 +159,66 @@ def evaluate(
     }
 
 
+# ------------------------------------------------------------------ reporting (pure)
+LABELS = {
+    "fixed": "Fixed alerts",
+    "robust": "Robust baseline",
+    "forest": "Isolation Forest",
+    "combined": "Combined",
+}
+
+
+def _pct(v: float | None) -> str:
+    return "-" if v is None else f"{v * 100:.0f}%"
+
+
+def comparison_markdown(report: dict[str, Any]) -> str:
+    """The four-way comparison table and the per-scenario detection delays."""
+    targets = report.get("targets", TARGETS)
+    lines = [
+        "| Detector | Recall | Silent-failure recall | False alarms / clean day |",
+        "| --- | --- | --- | --- |",
+    ]
+    for method in METHODS:
+        s = report["summary"].get(method, {})
+        fa = s.get("false_alarms_per_day")
+        lines.append(
+            f"| {LABELS[method]} | {_pct(s.get('recall'))} | {_pct(s.get('silent_recall'))} | "
+            f"{'-' if fa is None else f'{fa:.2f}'} |"
+        )
+    lines += [
+        "",
+        f"Targets: recall >= {_pct(targets['recall'])}, silent-failure recall >= {_pct(targets['silent_recall'])}, "
+        f"false alarms <= {targets['false_alarms_per_day']:.0f} per clean day "
+        f"({len(report.get('clean_days', []))} held-out clean days).",
+        "",
+        "| Scenario | Variant | " + " | ".join(LABELS[m] for m in METHODS) + " |",
+        "| --- | --- | " + " | ".join("---" for _ in METHODS) + " |",
+    ]
+    for case in sorted(report.get("cases", []), key=lambda c: (str(c["scenario"]), str(c.get("variant")))):
+        cells: list[str] = []
+        for method in METHODS:
+            hit = case.get(method) or {}
+            cells.append(f"{hit['delay_s'] / 60:.1f} min" if hit.get("detected") else "missed")
+        lines.append(f"| {case['scenario']} | {case.get('variant', 'clean')} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def meets_targets(report: dict[str, Any], method: str = "combined") -> dict[str, bool | None]:
+    s = report["summary"].get(method, {})
+    t = report.get("targets", TARGETS)
+
+    def at_least(v: float | None, target: float) -> bool | None:
+        return None if v is None else v >= target
+
+    fa = s.get("false_alarms_per_day")
+    return {
+        "recall": at_least(s.get("recall"), t["recall"]),
+        "silent_recall": at_least(s.get("silent_recall"), t["silent_recall"]),
+        "false_alarms_per_day": None if fa is None else fa <= t["false_alarms_per_day"],
+    }
+
+
 # ------------------------------------------------------------------ loading
 def load_manifests(directory: Path) -> list[dict[str, Any]]:
     return [
@@ -215,6 +275,7 @@ async def main(manifest_dir: Path, clean_day_count: int) -> dict[str, Any]:
     REPORTS.mkdir(parents=True, exist_ok=True)
     out = REPORTS / f"detector-{datetime.now(UTC):%Y%m%d}.json"
     out.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    out.with_suffix(".md").write_text(comparison_markdown(report) + "\n", encoding="utf-8")
     for method, s in report["summary"].items():
         print(
             f"{method:<9} recall={s['recall']} silent={s['silent_recall']} false/day={s['false_alarms_per_day']}"
