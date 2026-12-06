@@ -1,0 +1,150 @@
+{"question": "How many days of paid annual leave does a full-time Fernhill employee get?", "keywords": ["25"], "answer": "25 working days per year", "source": "01-annual-leave-policy", "answerable": true}
+{"question": "How many unused leave days can be carried over to the next year?", "keywords": ["5"], "answer": "Up to 5 days, used by 31 March", "source": "01-annual-leave-policy", "answerable": true}
+{"question": "How many days per week can office staff work remotely?", "keywords": ["3"], "answer": "Up to 3 days per week", "source": "02-remote-work-policy", "answerable": true}
+{"question": "What are the core hours for remote workers?", "keywords": ["10:00", "15:00"], "answer": "10:00 to 15:00", "source": "02-remote-work-policy", "answerable": true}
+{"question": "What is the daily limit for meals while travelling?", "keywords": ["45"], "answer": "45 euros per day", "source": "03-expense-policy", "answerable": true}
+{"question": "Within how many days must expenses be submitted in ClaimIt?", "keywords": ["30"], "answer": "Within 30 days", "source": "03-expense-policy", "answerable": true}
+{"question": "What is the hotel limit per night in London?", "keywords": ["190"], "answer": "190 euros per night", "source": "04-travel-policy", "answerable": true}
+{"question": "How much is paid per kilometre for business trips by own bicycle?", "keywords": ["0.25"], "answer": "0.25 euros per km", "source": "04-travel-policy", "answerable": true}
+{"question": "Above what value must supplier gifts be declined or reported?", "keywords": ["50"], "answer": "50 euros", "source": "05-code-of-conduct", "answerable": true}
+{"question": "Who is Fernhill's Compliance Officer?", "keywords": ["Ines Varga"], "answer": "Ines Varga", "source": "05-code-of-conduct", "answerable": true}
+{"question": "How long is the probation period at Fernhill?", "keywords": ["6 months"], "answer": "6 months", "source": "06-onboarding-guide", "answerable": true}
+{"question": "What staff discount do new employees get on Fernhill bicycles after probation?", "keywords": ["40"], "answer": "40 percent", "source": "06-onboarding-guide", "answerable": true}
+{"question": "What share of the health insurance premium does Fernhill pay for employees?", "keywords": ["70"], "answer": "70 percent", "source": "07-health-benefits", "answerable": true}
+{"question": "How many free counselling sessions are available per year?", "keywords": ["6"], "answer": "6 sessions", "source": "07-health-benefits", "answerable": true}
+{"question": "How many weeks of paid leave does the birth parent receive?", "keywords": ["20"], "answer": "20 weeks", "source": "08-parental-leave", "answerable": true}
+{"question": "How many weeks of paid leave does the second parent get?", "keywords": ["10"], "answer": "10 weeks", "source": "08-parental-leave", "answerable": true}
+{"question": "When do salary increases from the December review take effect?", "keywords": ["1 February"], "answer": "1 February", "source": "09-performance-reviews", "answerable": true}
+{"question": "How many colleagues must the manager collect feedback from before a review?", "keywords": ["2"], "answer": "At least 2", "source": "09-performance-reviews", "answerable": true}
+{"question": "What is the minimum password length for company accounts?", "keywords": ["14"], "answer": "14 characters", "source": "10-password-and-security-policy", "answerable": true}
+{"question": "Which authenticator app is approved at Fernhill?", "keywords": ["Keyhold"], "answer": "Keyhold", "source": "10-password-and-security-policy", "answerable": true}
+{"question": "How often are office laptops replaced?", "keywords": ["4 years"], "answer": "Every 4 years", "source": "11-laptops-and-equipment", "answerable": true}
+{"question": "How much does it cost to buy your old laptop when leaving?", "keywords": ["100"], "answer": "100 euros if older than 3 years", "source": "11-laptops-and-equipment", "answerable": true}
+{"question": "When is Fernhill Founders' Day?", "keywords": ["14 May"], "answer": "14 May", "source": "12-public-holidays-2026", "answerable": true}
+{"question": "When does the head office close for the winter break in 2026?", "keywords": ["24 December", "1 January"], "answer": "24 December to 1 January", "source": "12-public-holidays-2026", "answerable": true}
+{"question": "How large is the personal learning budget per year?", "keywords": ["1,200"], "answer": "1,200 euros", "source": "13-training-budget", "answerable": true}
+{"question": "How many paid learning days do employees get per year?", "keywords": ["3"], "answer": "3 days", "source": "13-training-budget", "answerable": true}
+{"question": "What is the name of the anonymous external hotline?", "keywords": ["SafeVoice"], "answer": "SafeVoice", "source": "14-whistleblowing-procedure", "answerable": true}
+{"question": "Within how many days is a whistleblowing report acknowledged?", "keywords": ["7"], "answer": "7 days", "source": "14-whistleblowing-procedure", "answerable": true}
+{"question": "How many hours per week is a full-time contract?", "keywords": ["38"], "answer": "38 hours", "source": "15-overtime-and-working-hours", "answerable": true}
+{"question": "What is the overtime rate on Saturdays?", "keywords": ["150"], "answer": "150 percent", "source": "15-overtime-and-working-hours", "answerable": true}
+{"question": "How much rear travel does the Trailhead 29 have?", "keywords": ["130"], "answer": "130 mm", "source": "16-trailhead-29-mountain-bike", "answerable": true}
+{"question": "What does the Trailhead 29 weigh?", "keywords": ["14.6"], "answer": "14.6 kg in size M", "source": "16-trailhead-29-mountain-bike", "answerable": true}
+{"question": "What is the battery capacity of the Commuter C3?", "keywords": ["540"], "answer": "540 Wh", "source": "17-commuter-c3-e-bike", "answerable": true}
+{"question": "How long does it take to fully charge the Commuter C3?", "keywords": ["4.5"], "answer": "About 4.5 hours", "source": "17-commuter-c3-e-bike", "answerable": true}
+{"question": "How much does the Kestrel frame weigh?", "keywords": ["980"], "answer": "980 g in size 54", "source": "18-kestrel-road-bike", "answerable": true}
+{"question": "What is the maximum tyre clearance of the Kestrel?", "keywords": ["35"], "answer": "35 mm", "source": "18-kestrel-road-bike", "answerable": true}
+{"question": "What age is the Sprout 16 meant for?", "keywords": ["4", "6"], "answer": "4 to 6 years", "source": "19-sprout-16-kids-bike", "answerable": true}
+{"question": "How much does the Sprout 16 weigh?", "keywords": ["6.9"], "answer": "6.9 kg", "source": "19-sprout-16-kids-bike", "answerable": true}
+{"question": "At what charge level should an e-bike battery be stored for long periods?", "keywords": ["30", "60"], "answer": "30 to 60 percent", "source": "20-e-bike-battery-care", "answerable": true}
+{"question": "How much can e-bike range drop in freezing weather?", "keywords": ["30"], "answer": "Up to 30 percent", "source": "20-e-bike-battery-care", "answerable": true}
+{"question": "How long is the warranty on carbon frames?", "keywords": ["6 years"], "answer": "6 years", "source": "21-warranty-policy", "answerable": true}
+{"question": "How long is the e-bike motor warranty?", "keywords": ["3 years"], "answer": "3 years", "source": "21-warranty-policy", "answerable": true}
+{"question": "How many days do I have to return a bike bought online?", "keywords": ["30"], "answer": "30 days, under 50 km", "source": "22-returns-and-refunds", "answerable": true}
+{"question": "How far can a returned online bike have been ridden?", "keywords": ["50"], "answer": "Less than 50 km", "source": "22-returns-and-refunds", "answerable": true}
+{"question": "Which Trailhead 29 size fits a rider who is 172 cm tall?", "keywords": ["M"], "answer": "Size M (167-178 cm)", "source": "23-frame-sizing-guide", "answerable": true}
+{"question": "What Kestrel frame size suits a 180 cm rider?", "keywords": ["56"], "answer": "56 cm", "source": "23-frame-sizing-guide", "answerable": true}
+{"question": "What tyre pressure is recommended for the Commuter C3?", "keywords": ["3.5"], "answer": "3.5 bar (50 psi)", "source": "24-tyre-pressure-guide", "answerable": true}
+{"question": "How often should tubeless sealant be refreshed?", "keywords": ["4", "6"], "answer": "Every 4 to 6 months", "source": "24-tyre-pressure-guide", "answerable": true}
+{"question": "When should disc brake pads be replaced?", "keywords": ["1 mm"], "answer": "Thinner than 1 mm", "source": "25-brake-maintenance", "answerable": true}
+{"question": "How much does a brake bleed cost at Fernhill?", "keywords": ["35"], "answer": "35 euros per brake", "source": "25-brake-maintenance", "answerable": true}
+{"question": "How often should a chain be cleaned and lubricated?", "keywords": ["200"], "answer": "Every 200 km", "source": "26-chain-care", "answerable": true}
+{"question": "At what stretch should a 12-speed chain be replaced?", "keywords": ["0.5"], "answer": "0.5 percent", "source": "26-chain-care", "answerable": true}
+{"question": "What is the part number of the official replacement charger?", "keywords": ["FC-4A-36"], "answer": "FC-4A-36", "source": "27-charger-safety", "answerable": true}
+{"question": "How much does a replacement charger cost?", "keywords": ["89"], "answer": "89 euros", "source": "27-charger-safety", "answerable": true}
+{"question": "How bright is the Beacon 800 front light?", "keywords": ["800"], "answer": "800 lumen", "source": "28-accessories-catalogue", "answerable": true}
+{"question": "What does the Fortress D-lock cost?", "keywords": ["79"], "answer": "79 euros", "source": "28-accessories-catalogue", "answerable": true}
+{"question": "What is the address of the Millbrook Flagship store?", "keywords": ["12 Canal Street"], "answer": "12 Canal Street, Millbrook", "source": "29-store-locations-and-hours", "answerable": true}
+{"question": "What are the opening hours of the Riverside Mall store?", "keywords": ["10:00", "20:00"], "answer": "Every day 10:00 to 20:00", "source": "29-store-locations-and-hours", "answerable": true}
+{"question": "How much does a full service cost?", "keywords": ["119"], "answer": "119 euros", "source": "30-service-centre-booking", "answerable": true}
+{"question": "What does express service cost?", "keywords": ["30"], "answer": "30 euros extra", "source": "30-service-centre-booking", "answerable": true}
+{"question": "How much does it cost to ship a bike to Switzerland?", "keywords": ["79"], "answer": "79 euros plus duties", "source": "31-shipping-policy", "answerable": true}
+{"question": "Before what time must an order be placed to ship the same day?", "keywords": ["14:00"], "answer": "14:00 on a working day", "source": "31-shipping-policy", "answerable": true}
+{"question": "How much does a Pro Fit cost?", "keywords": ["199"], "answer": "199 euros", "source": "32-bike-fitting-service", "answerable": true}
+{"question": "How long does a Quick Fit take?", "keywords": ["1 hour"], "answer": "1 hour", "source": "32-bike-fitting-service", "answerable": true}
+{"question": "What is the daily rental rate for a Kestrel?", "keywords": ["55"], "answer": "55 euros per day", "source": "33-rental-programme", "answerable": true}
+{"question": "How large is the rental deposit?", "keywords": ["300"], "answer": "300 euros", "source": "33-rental-programme", "answerable": true}
+{"question": "How long is a trade-in offer valid?", "keywords": ["14"], "answer": "14 days", "source": "34-trade-in-programme", "answerable": true}
+{"question": "How much is a well-maintained bike under 3 years old usually worth in trade-in?", "keywords": ["30", "50"], "answer": "30 to 50 percent of original price", "source": "34-trade-in-programme", "answerable": true}
+{"question": "How many points do you need for a 25 euro voucher in Ride Club?", "keywords": ["500"], "answer": "500 points", "source": "35-loyalty-programme", "answerable": true}
+{"question": "When do Ride Club points expire?", "keywords": ["24 months"], "answer": "After 24 months", "source": "35-loyalty-programme", "answerable": true}
+{"question": "How long is a Fernhill gift card valid?", "keywords": ["3 years"], "answer": "3 years", "source": "36-gift-cards", "answerable": true}
+{"question": "What amounts are gift cards available in?", "keywords": ["25", "1,000"], "answer": "25 to 1,000 euros", "source": "36-gift-cards", "answerable": true}
+{"question": "What is the minimum fleet size for the corporate programme?", "keywords": ["10"], "answer": "10 bikes", "source": "37-corporate-fleet-programme", "answerable": true}
+{"question": "How long is a fleet lease term?", "keywords": ["36"], "answer": "36 months", "source": "37-corporate-fleet-programme", "answerable": true}
+{"question": "How many bicycles did the recycling programme collect in 2025?", "keywords": ["4,200"], "answer": "4,200 bicycles", "source": "38-recycling-programme", "answerable": true}
+{"question": "Which charity receives refurbished bikes?", "keywords": ["Second Spin"], "answer": "Second Spin", "source": "38-recycling-programme", "answerable": true}
+{"question": "How long is the factory test ride during inspection?", "keywords": ["200"], "answer": "At least 200 metres", "source": "39-quality-inspection-checklist", "answerable": true}
+{"question": "How long are inspection records kept?", "keywords": ["10 years"], "answer": "10 years", "source": "39-quality-inspection-checklist", "answerable": true}
+{"question": "What is the minimum worker age in the supplier code?", "keywords": ["16"], "answer": "16 years", "source": "40-supplier-code-of-conduct", "answerable": true}
+{"question": "How often are main suppliers audited?", "keywords": ["2 years"], "answer": "At least every 2 years", "source": "40-supplier-code-of-conduct", "answerable": true}
+{"question": "Which way does the left pedal tighten?", "keywords": ["anticlockwise"], "answer": "Anticlockwise", "source": "41-home-assembly-guide", "answerable": true}
+{"question": "What torque is used for the stem cap bolts during assembly?", "keywords": ["5"], "answer": "5 Nm", "source": "41-home-assembly-guide", "answerable": true}
+{"question": "Where is the factory fire assembly point?", "keywords": ["car park"], "answer": "Car park in front of the main entrance", "source": "42-factory-safety-rules", "answerable": true}
+{"question": "What colour vest must factory visitors wear?", "keywords": ["yellow"], "answer": "Yellow", "source": "42-factory-safety-rules", "answerable": true}
+{"question": "When was Fernhill Bicycle Works founded?", "keywords": ["1987"], "answer": "1987", "source": "43-company-history", "answerable": true}
+{"question": "Who is Fernhill's CEO?", "keywords": ["Lena Fernhill"], "answer": "Lena Fernhill", "source": "43-company-history", "answerable": true}
+{"question": "What were the emissions per bicycle in 2025?", "keywords": ["118"], "answer": "118 kg CO2e", "source": "44-sustainability-report-2025", "answerable": true}
+{"question": "By how much was plastic in bike boxes reduced?", "keywords": ["85"], "answer": "85 percent", "source": "44-sustainability-report-2025", "answerable": true}
+{"question": "How quickly should the chat give a first reply?", "keywords": ["3 minutes"], "answer": "Within 3 minutes", "source": "45-customer-support-standards", "answerable": true}
+{"question": "What was the average customer satisfaction score in 2025?", "keywords": ["4.6"], "answer": "4.6 out of 5", "source": "45-customer-support-standards", "answerable": true}
+{"question": "How long does Fernhill keep purchase records?", "keywords": ["7 years"], "answer": "7 years", "source": "46-privacy-notice", "answerable": true}
+{"question": "Who is Fernhill's data protection officer?", "keywords": ["Tomas Brandt"], "answer": "Tomas Brandt", "source": "46-privacy-notice", "answerable": true}
+{"question": "What time does the Saturday Coffee Ride start?", "keywords": ["08:30"], "answer": "08:30", "source": "47-community-rides", "answerable": true}
+{"question": "How long is the Sunday Family Ride?", "keywords": ["15"], "answer": "15 km", "source": "47-community-rides", "answerable": true}
+{"question": "How much does a carbon frame repair assessment cost?", "keywords": ["40"], "answer": "40 euros", "source": "48-frame-repair-policy", "answerable": true}
+{"question": "Who carries out Fernhill's carbon repairs?", "keywords": ["CarbonMend"], "answer": "CarbonMend", "source": "48-frame-repair-policy", "answerable": true}
+{"question": "What is a thru-axle?", "keywords": ["axle"], "answer": "A thick axle that screws through the frame or fork", "source": "49-cycling-glossary", "answerable": true}
+{"question": "What does MIPS do in a helmet?", "keywords": ["rotational"], "answer": "Reduces rotational forces", "source": "49-cycling-glossary", "answerable": true}
+{"question": "How long can a standard test ride last?", "keywords": ["30 minutes"], "answer": "Up to 30 minutes", "source": "50-test-ride-policy", "answerable": true}
+{"question": "How much does an extended 24-hour test ride cost?", "keywords": ["25"], "answer": "25 euros, refunded on purchase", "source": "50-test-ride-policy", "answerable": true}
+{"question": "By what date must carried-over leave days be used?", "keywords": ["31 March"], "answer": "31 March", "source": "01-annual-leave-policy", "answerable": true}
+{"question": "How large is the one-time home office allowance?", "keywords": ["300"], "answer": "300 euros", "source": "02-remote-work-policy", "answerable": true}
+{"question": "Which expenses need approval from the department head before purchase?", "keywords": ["500"], "answer": "Any single expense above 500 euros", "source": "03-expense-policy", "answerable": true}
+{"question": "When are flights allowed instead of the train?", "keywords": ["6 hours"], "answer": "Train journey of 6 hours or more, or flight saves 3 hours and costs less", "source": "04-travel-policy", "answerable": true}
+{"question": "How long does the confidentiality duty last after employment ends?", "keywords": ["2 years"], "answer": "2 years", "source": "05-code-of-conduct", "answerable": true}
+{"question": "How long does the safety induction take?", "keywords": ["2 hours"], "answer": "2 hours", "source": "06-onboarding-guide", "answerable": true}
+{"question": "How much is the yearly wellbeing budget?", "keywords": ["250"], "answer": "250 euros", "source": "07-health-benefits", "answerable": true}
+{"question": "How many days of emergency care leave can parents take per year?", "keywords": ["5"], "answer": "5 days", "source": "08-parental-leave", "answerable": true}
+{"question": "In which month is the promotion calibration meeting held?", "keywords": ["January"], "answer": "January", "source": "09-performance-reviews", "answerable": true}
+{"question": "Within how long must a lost laptop be reported?", "keywords": ["1 hour"], "answer": "Within 1 hour, extension 4400", "source": "10-password-and-security-policy", "answerable": true}
+{"question": "How often is the workshop torque wrench calibrated?", "keywords": ["6 months"], "answer": "Every 6 months", "source": "11-laptops-and-equipment", "answerable": true}
+{"question": "Until what time are stores open on 24 December?", "keywords": ["14:00"], "answer": "14:00", "source": "12-public-holidays-2026", "answerable": true}
+{"question": "What are the levels of the Fernhill Certified Mechanic programme?", "keywords": ["Bronze", "Silver", "Gold"], "answer": "Bronze, Silver, Gold", "source": "13-training-budget", "answerable": true}
+{"question": "How long should a whistleblowing investigation take?", "keywords": ["3 months"], "answer": "3 months", "source": "14-whistleblowing-procedure", "answerable": true}
+{"question": "What is the minimum rest between two working days?", "keywords": ["11"], "answer": "11 hours", "source": "15-overtime-and-working-hours", "answerable": true}
+{"question": "What is the price of the Trailhead 29?", "keywords": ["2,890"], "answer": "2,890 euros", "source": "16-trailhead-29-mountain-bike", "answerable": true}
+{"question": "What is the range of the Commuter C3?", "keywords": ["60", "110"], "answer": "60 to 110 km", "source": "17-commuter-c3-e-bike", "answerable": true}
+{"question": "Which award did the Kestrel win in 2025?", "keywords": ["Best Endurance Bike"], "answer": "Velo Weekly Best Endurance Bike under 5,000 euros", "source": "18-kestrel-road-bike", "answerable": true}
+{"question": "What credit does the Grow-Up programme give for a returned Sprout 16?", "keywords": ["30"], "answer": "30 percent of the original price", "source": "19-sprout-16-kids-bike", "answerable": true}
+{"question": "When has a battery reached the end of its life?", "keywords": ["70"], "answer": "Below 70 percent of original capacity", "source": "20-e-bike-battery-care", "answerable": true}
+{"question": "Within how many days must a warranty transfer be registered?", "keywords": ["30"], "answer": "30 days", "source": "21-warranty-policy", "answerable": true}
+{"question": "How quickly are refunds paid after a return arrives?", "keywords": ["7"], "answer": "7 working days", "source": "22-returns-and-refunds", "answerable": true}
+{"question": "Which Commuter C3 frame size is for riders from 170 to 183 cm?", "keywords": ["52"], "answer": "52 cm", "source": "23-frame-sizing-guide", "answerable": true}
+{"question": "What front tyre pressure is suggested for the Trailhead 29?", "keywords": ["1.6"], "answer": "1.6 bar front", "source": "24-tyre-pressure-guide", "answerable": true}
+{"question": "At what thickness must brake rotors be replaced?", "keywords": ["1.5"], "answer": "Below 1.5 mm", "source": "25-brake-maintenance", "answerable": true}
+{"question": "How long does a 12-speed chain typically last?", "keywords": ["2,000", "4,000"], "answer": "2,000 to 4,000 km", "source": "26-chain-care", "answerable": true}
+{"question": "What colour does the charger light turn when charging is complete?", "keywords": ["green"], "answer": "Green", "source": "27-charger-safety", "answerable": true}
+{"question": "How much can the Commuter C3 front basket carry?", "keywords": ["5"], "answer": "5 kg", "source": "28-accessories-catalogue", "answerable": true}
+{"question": "Which store sells factory seconds?", "keywords": ["Eastgate"], "answer": "Eastgate Factory Store", "source": "29-store-locations-and-hours", "answerable": true}
+{"question": "What is the storage fee for uncollected bikes?", "keywords": ["2"], "answer": "2 euros per day after 60 days", "source": "30-service-centre-booking", "answerable": true}
+{"question": "How assembled do bicycles arrive?", "keywords": ["95"], "answer": "95 percent assembled", "source": "31-shipping-policy", "answerable": true}
+{"question": "Is rebooking a fit to fine-tune the position free?", "keywords": ["6 months"], "answer": "Free within 6 months", "source": "32-bike-fitting-service", "answerable": true}
+{"question": "How much does rental damage cover cost?", "keywords": ["8"], "answer": "8 euros per day", "source": "33-rental-programme", "answerable": true}
+{"question": "How long does a trade-in inspection take?", "keywords": ["20"], "answer": "About 20 minutes", "source": "34-trade-in-programme", "answerable": true}
+{"question": "How much do you need to spend to reach Ride Club Gold?", "keywords": ["1,000"], "answer": "More than 1,000 euros in a year", "source": "35-loyalty-programme", "answerable": true}
+{"question": "What is Fernhill's annual revenue?", "keywords": [], "answerable": false}
+{"question": "How many employees work at the Harbourside store?", "keywords": [], "answerable": false}
+{"question": "What is the Wi-Fi password at the Millbrook office?", "keywords": [], "answerable": false}
+{"question": "Does Fernhill sell tandem bicycles?", "keywords": [], "answerable": false}
+{"question": "What is Lena Fernhill's salary?", "keywords": [], "answerable": false}
+{"question": "Which bank does Fernhill use?", "keywords": [], "answerable": false}
+{"question": "When will the Commuter C4 be released?", "keywords": [], "answerable": false}
+{"question": "What is the price of a Fernhill gravel bike?", "keywords": [], "answerable": false}
+{"question": "How many parking spaces does the Northfield store have?", "keywords": [], "answerable": false}
+{"question": "What is the share price of Fernhill?", "keywords": [], "answerable": false}
+{"question": "Who designed the Fernhill logo?", "keywords": [], "answerable": false}
+{"question": "Does Fernhill offer bicycle insurance for private customers?", "keywords": [], "answerable": false}
+{"question": "What music is played in Fernhill stores?", "keywords": [], "answerable": false}
+{"question": "How many stars does the Eastgate factory canteen have?", "keywords": [], "answerable": false}
+{"question": "What is the maximum speed of the Kestrel downhill?", "keywords": [], "answerable": false}

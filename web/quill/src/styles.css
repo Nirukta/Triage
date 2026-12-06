@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@import "@triage/ui/styles.css";
+@source "../../packages/ui/src";
+
+/* Citation highlights in the PDF text layer and the text viewer. */
+.textLayer .quill-hit {
+  background-color: rgb(250 204 21 / 0.45);
+  border-radius: 2px;
+}
+mark.quill-hit {
+  background-color: rgb(250 204 21 / 0.45);
+  color: inherit;
+  border-radius: 2px;
+}

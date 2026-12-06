@@ -1,0 +1,58 @@
+/*
+ * Tailwind v4 theme wired to the design tokens. Apps import this after "tailwindcss":
+ *   @import "tailwindcss";
+ *   @import "@triage/ui/styles.css";
+ *   @source "<path to packages/ui/src>";
+ * Spacing: Tailwind's default 4 px base already gives 1 = 4 px ... 16 = 64 px.
+ */
+@import "./tokens.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+
+  --color-status-investigating: var(--status-investigating);
+  --color-status-awaiting: var(--status-awaiting);
+  --color-status-resolved: var(--status-resolved);
+  --color-status-inconclusive: var(--status-inconclusive);
+
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-warning: var(--sev-warning);
+  --color-sev-info: var(--sev-info);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+  }
+  * {
+    border-color: var(--border);
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

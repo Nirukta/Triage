@@ -1,0 +1,28 @@
+# Grafana-managed alert rules for the app process (spec section 12), pushed by `infra/grafana/push.py`.
+# MemoryHigh replaces the spec's QuillDiskHigh: a free Render service has no persistent disk and
+# no node exporter (ADR 0008, item 9).
+folder: triage
+group: platform
+interval: 1m
+rules:
+  - uid: service-restarts
+    title: ServiceRestarts
+    for: 0m
+    severity: critical
+    service: quill-api
+    summary: The app process started at least twice in 15 minutes.
+    # One `app_starts_total` series per process (service.instance.id); see APP_STARTS_15M in
+    # app/common/metrics.py.
+    queries:
+      A: count(max_over_time(app_starts_total[15m]) unless max_over_time(app_starts_total[2m] offset 15m))
+    condition: $A >= 2
+
+  - uid: memory-high
+    title: MemoryHigh
+    for: 10m
+    severity: warning
+    service: quill-api
+    summary: App process memory above 420 MB (the free instance has 512 MB).
+    queries:
+      A: max(process_memory_bytes) / 1048576
+    condition: $A > 420

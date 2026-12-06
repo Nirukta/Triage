@@ -1,0 +1,22 @@
+{
+  "name": "@triage/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "openapi": "openapi-typescript openapi/quill.json -o src/quill.ts && openapi-typescript openapi/triage.json -o src/triage.ts"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "openapi-typescript": "^7.13.0",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

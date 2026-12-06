@@ -1,0 +1,235 @@
+# ci.yml (spec section 16): the `make check` gate, integration tests against Postgres, import
+# contracts, supply-chain scans, and the image Render will build (docker build, Trivy, idle memory).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - name: Node deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontends (generates route trees)
+        run: pnpm build
+
+      - name: make check (Ruff, pyright, pytest, ESLint, tsc, Vitest, Prettier)
+        run: make check
+
+      - name: Import contracts and runtime import check (SEC-01, SEC-02)
+        run: bash infra/scripts/netcheck.sh
+
+      - name: Generated API types are up to date
+        run: |
+          make openapi
+          git diff --exit-code -- web/packages/api-client
+
+  integration:
+    # Postgres with pgvector as a service container (the laptop has no Docker; see ADR 0009).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+      - name: Migrate (and test the downgrade path)
+        run: |
+          uv run python -m app.common.migrate upgrade
+          uv run python -m app.common.migrate downgrade 0001
+          uv run python -m app.common.migrate upgrade
+      - name: Integration tests
+        run: uv run pytest -m integration
+
+  browser:
+    # Playwright and Lighthouse against the real app: built frontends, a fresh Postgres, the
+    # dev-only test login. The Quill upload-and-ask test needs a live model, so it runs only when
+    # the provider secrets and model variables are configured (it is skipped otherwise).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TRIAGE_ENV_FILE: ""
+      ENV: test
+      AUTH_TEST_HOOK: "true"
+      LOADGEN_ENABLED: "false"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      LLM_MODEL_QUILL_CHAT: ${{ vars.LLM_MODEL_QUILL_CHAT }}
+      LLM_MODEL_FALLBACK: ${{ vars.LLM_MODEL_FALLBACK }}
+      LLM_MODEL_EMBED: ${{ vars.LLM_MODEL_EMBED }}
+      E2E_SKIP_LLM: ${{ (secrets.NVIDIA_API_KEY == '' || vars.LLM_MODEL_QUILL_CHAT == '') && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - name: Node deps
+        run: pnpm install --frozen-lockfile
+      - name: Build both frontends where FastAPI serves them
+        run: make static
+      - name: Chromium for Playwright and Lighthouse
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Start the app
+        run: |
+          # Throwaway session secrets for this run only.
+          export SESSION_SECRET_QUILL="$(openssl rand -hex 32)" SESSION_SECRET_TRIAGE="$(openssl rand -hex 32)"
+          nohup uv run python -m app.serve --port 8000 > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/api/ready > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat app.log
+          exit 1
+
+      - name: Load replay seeds (if any are committed)
+        run: |
+          if ls replays/*.json > /dev/null 2>&1; then uv run python -m app.replays load; fi
+
+      - name: Playwright
+        run: make e2e
+
+      - name: Lighthouse (performance and accessibility >= 90)
+        run: make lighthouse
+
+      - name: Reports and app log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-reports
+          path: |
+            e2e/results/
+            e2e/lighthouse/
+            app.log
+          if-no-files-found: ignore
+
+  secrets:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lists the pull request's commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: pip-audit (locked runtime dependencies)
+        run: |
+          uv export --frozen --no-dev --all-packages --no-emit-workspace --format requirements-txt -o requirements.txt
+          uvx pip-audit --strict --disable-pip -r requirements.txt
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: pnpm audit (high and critical)
+        run: pnpm audit --audit-level high
+      - name: Trivy filesystem scan (critical fails)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker build (same Dockerfile Render builds)
+        run: docker build -t triage:ci .
+
+      - name: Runs as a non-root user (SEC-14)
+        run: test "$(docker run --rm --entrypoint id triage:ci -u)" != "0"
+
+      - name: Trivy image scan (critical fails)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: triage:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Idle memory < 300 MB
+        run: |
+          docker run -d --name triage -p 10000:10000 -e ENV=test -e RENDER_GIT_COMMIT=${{ github.sha }} triage:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:10000/api/health > health.json; then break; fi
+            sleep 2
+          done
+          cat health.json
+          sleep 20  # let the process settle before measuring idle memory
+          curl -fsS http://localhost:10000/api/health > health.json
+          curl -fsS http://localhost:10000/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:10000/quill/ | grep -q '<div id="root">'
+          python3 - <<'EOF'
+          import json
+          body = json.load(open("health.json"))
+          print(body)
+          assert body["deploy_sha"] == "${{ github.sha }}", body
+          assert body["memory_mb"] is not None and body["memory_mb"] < 300, body
+          EOF
+
+      - name: Container logs
+        if: always()
+        run: docker logs triage || true

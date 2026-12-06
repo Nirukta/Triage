@@ -1,0 +1,158 @@
+# Render Blueprint: one free web service (spec section 16).
+# Secrets are `sync: false`: Render asks for them when the Blueprint is created; values are
+# never committed. QUILL_OPS_CHAOS_TOKEN and DATABASE_URL_PROD are never set on Render.
+services:
+  - type: web
+    name: triage
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: deploy
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      # --- general
+      - key: ENV
+        value: prod
+      - key: DEMO_MODE
+        value: "true"
+      - key: PUBLIC_URL # https://triage.onrender.com, or the suffixed URL Render assigns
+        sync: false
+      - key: MEMORY_ALERT_MB
+        value: "420"
+
+      # --- database (prod Supabase project, session-mode pooler)
+      - key: DATABASE_URL
+        sync: false
+
+      # --- LLM router
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LLM_MODEL_STRONG
+        sync: false
+      - key: LLM_MODEL_FAST
+        sync: false
+      - key: LLM_MODEL_QUILL_CHAT
+        sync: false
+      - key: LLM_MODEL_FALLBACK
+        sync: false
+      - key: LLM_MODEL_EMBED
+        sync: false
+      - key: LLM_MODEL_EMBED_ALT
+        sync: false
+      - key: LLM_MODEL_RERANK
+        sync: false
+      - key: LLM_DAILY_REQUEST_BUDGETS
+        sync: false
+      - key: LLM_REQUEST_OPTIONS
+        sync: false
+      - key: LOADGEN_QUESTIONS_PER_HOUR
+        value: "30"
+      - key: LOADGEN_ENABLED
+        value: "true"
+
+      # --- Grafana Cloud
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS # Authorization=Basic <base64(instance-id:write-token)>
+        sync: false
+      - key: GRAFANA_PROM_URL
+        sync: false
+      - key: GRAFANA_PROM_USER
+        sync: false
+      - key: GRAFANA_LOKI_URL
+        sync: false
+      - key: GRAFANA_LOKI_USER
+        sync: false
+      - key: GRAFANA_TEMPO_URL
+        sync: false
+      - key: GRAFANA_TEMPO_USER
+        sync: false
+      - key: GRAFANA_READ_TOKEN
+        sync: false
+      - key: GRAFANA_API_URL
+        sync: false
+      - key: GRAFANA_SA_TOKEN
+        sync: false
+      - key: GRAFANA_ALERTS_TOKEN
+        sync: false
+
+      # --- auth (prod OAuth apps)
+      - key: QUILL_GITHUB_CLIENT_ID
+        sync: false
+      - key: QUILL_GITHUB_CLIENT_SECRET
+        sync: false
+      - key: TRIAGE_GITHUB_CLIENT_ID
+        sync: false
+      - key: TRIAGE_GITHUB_CLIENT_SECRET
+        sync: false
+      - key: SESSION_SECRET_QUILL
+        generateValue: true
+      - key: SESSION_SECRET_TRIAGE
+        generateValue: true
+      - key: TRIAGE_ADMIN_GITHUB_LOGIN
+        sync: false
+
+      # --- internal tokens
+      - key: ALERT_INTAKE_TOKEN
+        generateValue: true
+      - key: QUILL_OPS_READ_TOKEN
+        generateValue: true
+      - key: QUILL_OPS_WRITE_TOKEN
+        generateValue: true
+      - key: QUILL_ADMIN_TOKEN
+        generateValue: true
+      # Only the hash of the chaos token (`chaos token-hash`); the token itself stays off Render.
+      # Unset, the chaos switches refuse every request (no live benchmark).
+      - key: QUILL_OPS_CHAOS_TOKEN_SHA256
+        sync: false
+
+      # --- GitHub
+      - key: GITHUB_REPO
+        sync: false
+      - key: GITHUB_READ_TOKEN
+        sync: false
+      - key: GITHUB_DEPLOY_TOKEN
+        sync: false
+
+      # --- Render API (executor only)
+      - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_SERVICE_ID
+        sync: false
+
+      # --- Slack
+      - key: SLACK_BOT_TOKEN
+        sync: false
+      - key: SLACK_APP_TOKEN
+        sync: false
+      - key: SLACK_SIGNING_SECRET
+        sync: false
+      - key: SLACK_INCIDENTS_CHANNEL
+        sync: false
+
+      # --- chaos runner (optional: `chaos serve` on a laptop behind a tunnel)
+      - key: CHAOS_RUNNER_URL
+        sync: false
+      - key: CHAOS_RUNNER_TOKEN
+        sync: false
+
+      # --- safety switches and ablations (safe defaults; flipped in the dashboard)
+      - key: TRIAGE_ACTIONS_ENABLED
+        value: "false"
+      - key: EXECUTOR_DRY_RUN
+        value: "true"
+      - key: AGENT_MODE
+        value: multi
+      - key: KNOWLEDGE_ENABLED
+        value: "true"
+      - key: SUMMARISE_ENABLED
+        value: "true"
+      - key: VALIDATOR_ENABLED
+        value: "true"
+      - key: INCIDENT_TOKEN_BUDGET
+        value: "150000"
+      - key: EVAL_RECORD # true during eval-live runs, to record replay cassettes
+        value: "false"

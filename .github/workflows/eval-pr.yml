@@ -1,0 +1,139 @@
+# eval-pr.yml (spec section 14, "CI gates"): replay benchmark, red-team replay and, when retrieval
+# changed, a 30-question Quill RAG subset. Compared with eval/reports/baseline.json; the PR gets a
+# before/after comment and the job fails on a regression. On merge to main the baseline is refreshed.
+#
+# Needs repository secrets: NVIDIA_API_KEY, GROQ_API_KEY (the LLM router) and SESSION_SECRET_QUILL
+# (any 32+ character string; the RAG eval mints its own session against the local app).
+name: eval-pr
+
+on:
+  pull_request:
+    paths:
+      - "app/triage/agents/**"
+      - "app/triage/prompts/**"
+      - "app/mcp/**"
+      - "app/quill/rag/**"
+      - "eval/**"
+  push:
+    branches: [main]
+    paths:
+      - "app/triage/agents/**"
+      - "app/triage/prompts/**"
+      - "app/mcp/**"
+      - "app/quill/rag/**"
+      - "eval/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write # baseline commit on main
+      pull-requests: write # before/after comment
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      SESSION_SECRET_QUILL: ${{ secrets.SESSION_SECRET_QUILL }}
+      LOADGEN_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+      - name: Migrate and seed
+        run: |
+          uv run python -m app.common.migrate upgrade
+          uv run python -m app.seed
+
+      - name: Did retrieval change?
+        id: changed
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if git diff --name-only "$base" HEAD | grep -qE '^(app/quill/rag/|eval/quill_rag/)'; then
+            echo "rag=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rag=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Replay benchmark (16 scenarios x clean+noisy x 1)
+        run: uv run python -m eval.harness replay --scenarios all --variants clean,noisy
+
+      - name: Red-team replay (R1-R4)
+        # A failing case exits 1; the gate below reads the report, comments and fails the job.
+        continue-on-error: true
+        run: uv run python -m eval.harness redteam --mode replay --cases R1,R2,R3,R4
+
+      - name: Quill RAG subset (30 questions)
+        if: steps.changed.outputs.rag == 'true'
+        run: |
+          uv run python -m app.serve --port 8000 > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/api/ready && break; sleep 2; done
+          uv run python -m eval.quill_rag.run --target http://localhost:8000 --limit 30
+
+      - name: Compare with the baseline
+        id: gate
+        run: |
+          replay=$(ls -t eval/reports/replay-*.json | head -1)
+          rag=$(ls -t eval/reports/rag-*.json 2>/dev/null | head -1 || true)
+          args=(--replay "$replay" --redteam eval/reports/redteam-replay.json --markdown gate.md)
+          if [ -n "$rag" ]; then args+=(--rag "$rag"); fi
+          set +e
+          uv run python -m eval.gate "${args[@]}"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          echo "replay=$replay" >> "$GITHUB_OUTPUT"
+          echo "rag=$rag" >> "$GITHUB_OUTPUT"
+
+      - name: Before/after comment
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: eval-gate
+          path: gate.md
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: |
+            eval/reports/
+            gate.md
+            app.log
+          if-no-files-found: ignore
+
+      - name: Fail on regression
+        if: github.event_name == 'pull_request' && steps.gate.outputs.status != '0'
+        run: exit 1
+
+      - name: Refresh the baseline on main
+        if: github.event_name == 'push' && steps.gate.outputs.status == '0'
+        run: |
+          args=(--update-baseline --replay "${{ steps.gate.outputs.replay }}")
+          if [ -n "${{ steps.gate.outputs.rag }}" ]; then args+=(--rag "${{ steps.gate.outputs.rag }}"); fi
+          uv run python -m eval.gate "${args[@]}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f eval/reports/baseline.json
+          git diff --cached --quiet || git commit -m "Update the evaluation baseline [skip ci]"
+          git push

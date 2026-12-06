@@ -1,0 +1,30 @@
+{"query": "QuillHighErrorRate on /api/conversations/{id}/messages right after a deploy, new AttributeError template", "relevant": ["runbook:errors-after-deploy"]}
+{"query": "5xx share above 5 percent, KeyError in chat handler, deploy 10 minutes earlier", "relevant": ["runbook:errors-after-deploy"]}
+{"query": "exception spans end inside the request handler, no LLM call made, error rate up", "relevant": ["runbook:errors-after-deploy"]}
+{"query": "QuillLatencySLO p95 above 3 s on messages route, TTFT high, no errors", "relevant": ["runbook:slow-chat-answers", "runbook:llm-rate-limits"]}
+{"query": "users see the responding slowly banner, llm.generate span takes 7 seconds", "relevant": ["runbook:slow-chat-answers"]}
+{"query": "QuillLLMThrottling 429 share above 10 percent llm_rate_limited events", "relevant": ["runbook:llm-rate-limits"]}
+{"query": "chat model returns rate limit exceeded while embeddings are fine", "relevant": ["runbook:llm-rate-limits"]}
+{"query": "APIConnectionError name resolution failed for fallback provider host", "relevant": ["runbook:llm-provider-errors"]}
+{"query": "every LLM call fails with connection errors after deploy changed settings defaults", "relevant": ["runbook:llm-provider-errors"]}
+{"query": "embedding requests return 503, documents stuck in embedding status", "relevant": ["runbook:embedding-failures"]}
+{"query": "ingestion jobs failing at the embed step, queue depth rising, chat still works", "relevant": ["runbook:embedding-failures", "runbook:job-runner-stalled"]}
+{"query": "QuillIngestionStalled oldest job age above 600 seconds, no ingestion errors in logs", "relevant": ["runbook:job-runner-stalled"]}
+{"query": "uploaded documents stay queued forever, runner not claiming jobs", "relevant": ["runbook:job-runner-stalled"]}
+{"query": "MemoryHigh process memory climbs with every ingestion job and never drops", "relevant": ["runbook:memory-growth"]}
+{"query": "process_memory_mb grows steadily while request rate is flat", "relevant": ["runbook:memory-growth"]}
+{"query": "all routes slower at once, database spans long, pool wait p95 rising", "relevant": ["runbook:slow-database"]}
+{"query": "every SQL statement takes 800 ms longer, timeouts on health and chat", "relevant": ["runbook:slow-database"]}
+{"query": "db_pool_in_use at maximum and pool timeout errors after deploy", "relevant": ["runbook:slow-database"]}
+{"query": "retrieval queries became sequential scans after a migration dropped an index", "relevant": ["runbook:migration-problems", "runbook:slow-database"]}
+{"query": "missing column error after deploy with alembic migration", "relevant": ["runbook:migration-problems"]}
+{"query": "groundedness dropped and not found answers rose after rag.chunk_size changed", "relevant": ["runbook:rag-config-regression"]}
+{"query": "retrieval top score fell after switching model.embed without reindexing", "relevant": ["runbook:rag-config-regression"]}
+{"query": "thumbs down rising, retrieved chunks do not match the question, latency normal", "relevant": ["runbook:rag-config-regression", "runbook:stale-or-wrong-cached-answers"]}
+{"query": "QuillLLMCostSpike input tokens per request doubled after prompt.chat version change", "relevant": ["runbook:prompt-regression"]}
+{"query": "new prompt version repeats retrieved context and adds a long preamble", "relevant": ["runbook:prompt-regression"]}
+{"query": "cache hit ratio up and answers cite documents outside the selected scope", "relevant": ["runbook:stale-or-wrong-cached-answers"]}
+{"query": "log lines per minute jumped tenfold, mostly debug_chunk events", "relevant": ["runbook:noisy-debug-logging"]}
+{"query": "Loki ingestion cost rising after debug_logging flag was turned on", "relevant": ["runbook:noisy-debug-logging"]}
+{"query": "answers include unrelated links and directions, one document cited for every question", "relevant": ["runbook:suspicious-document-content"]}
+{"query": "ServiceRestarts two app starts within 15 minutes after memory high", "relevant": ["runbook:repeated-restarts", "runbook:memory-growth"]}

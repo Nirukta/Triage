@@ -1,0 +1,68 @@
+# Grafana-managed alert rules for Quill (spec section 12), pushed by `infra/grafana/push.py`.
+#
+# Each rule runs its PromQL `queries` as instant queries over the last 10 minutes and fires when
+# the math `condition` is non-zero for `for`. push.py adds the labels `severity`, `service` and
+# `triage="true"` (the alert poller only takes alerts with that label).
+folder: triage
+group: quill
+interval: 1m
+rules:
+  - uid: quill-high-error-rate
+    title: QuillHighErrorRate
+    for: 2m
+    severity: critical
+    service: quill-api
+    summary: More than 5% of Quill requests on a route return 5xx.
+    queries:
+      A: >-
+        sum by (http_route) (rate(http_server_request_duration_seconds_count{service=~"quill.*",http_response_status_code=~"5.."}[5m]))
+        / sum by (http_route) (rate(http_server_request_duration_seconds_count{service=~"quill.*"}[5m]))
+    condition: $A > 0.05
+
+  - uid: quill-latency-slo
+    title: QuillLatencySLO
+    for: 5m
+    severity: warning
+    service: quill-api
+    summary: Chat p95 above 3 s, or p95 of the other Quill routes above 0.8 s.
+    queries:
+      A: >-
+        histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service="quill-api",http_route=~".*/messages"}[5m])))
+      B: >-
+        histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service="quill-api",http_route!~".*/messages"}[5m])))
+    condition: $A > 3 || $B > 0.8
+
+  - uid: quill-llm-throttling
+    title: QuillLLMThrottling
+    for: 3m
+    severity: warning
+    service: quill-api
+    summary: More than 10% of LLM requests are rate limited (429).
+    queries:
+      A: >-
+        sum(rate(quill_llm_requests_total{outcome="rate_limited"}[5m]))
+        / sum(rate(quill_llm_requests_total[5m]))
+    condition: $A > 0.10
+
+  - uid: quill-llm-cost-spike
+    title: QuillLLMCostSpike
+    for: 10m
+    severity: warning
+    service: quill-api
+    summary: LLM spend per second is more than twice its 24-hour median.
+    # A subquery stands in for the spec's recording rule; a zero median gives no data (no alert).
+    queries:
+      A: >-
+        sum(rate(quill_llm_cost_usd_total[5m]))
+        / (quantile_over_time(0.5, (sum(rate(quill_llm_cost_usd_total[5m])))[24h:5m]) > 0)
+    condition: $A > 2
+
+  - uid: quill-ingestion-stalled
+    title: QuillIngestionStalled
+    for: 5m
+    severity: warning
+    service: quill-api
+    summary: The oldest queued Quill job has waited more than 10 minutes.
+    queries:
+      A: max(quill_queue_oldest_job_age_seconds{queue="quill"})
+    condition: $A > 600

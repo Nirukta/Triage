@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@triage/ui/components",
+    "ui": "@triage/ui/components",
+    "utils": "@triage/ui/lib/utils",
+    "lib": "@triage/ui/lib",
+    "hooks": "@triage/ui/hooks"
+  }
+}
