@@ -4,7 +4,7 @@
 # copied so `uv sync --frozen` can read the workspace (their code stays out of the image).
 # Base images are pinned by digest (SEC-14); Dependabot (docker ecosystem) proposes updates.
 
-FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS web
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS web
 WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
