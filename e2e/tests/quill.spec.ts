@@ -12,6 +12,8 @@ Abandoned bikes are tagged on the first Monday of each month and removed a week 
 `;
 
 test.describe("Quill: upload, ask, cite, rate", () => {
+  // Embedding and answering need a live model; CI without the provider secrets sets E2E_SKIP_LLM.
+  test.skip(process.env.E2E_SKIP_LLM === "true", "E2E_SKIP_LLM: no LLM keys in this environment");
   let documentId: string | null = null;
 
   test.afterEach(async ({ context }) => {
@@ -42,11 +44,12 @@ test.describe("Quill: upload, ask, cite, rate", () => {
     await expect(card.getByText("ready", { exact: true })).toBeVisible({ timeout: 120_000 });
 
     await card.getByRole("link", { name: TITLE }).click();
-    await page.getByLabel("Question").fill("How long can a bike stay in the bike room?");
+    await page.getByLabel("Question", { exact: true }).fill("How long can a bike stay in the bike room?");
     await page.getByRole("button", { name: "Send" }).click();
 
     const answer = page.getByRole("article", { name: "Answer" }).last();
-    await expect(answer.getByRole("button", { name: /^Source 1/ })).toBeVisible({ timeout: 120_000 });
+    // An answer may cite the same source more than once.
+    await expect(answer.getByRole("button", { name: /^Source 1/ }).first()).toBeVisible({ timeout: 120_000 });
     await expect(answer).toContainText("14");
 
     await answer.getByRole("button", { name: "Bad answer" }).click();

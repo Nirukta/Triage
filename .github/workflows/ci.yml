@@ -77,6 +77,83 @@ jobs:
       - name: Integration tests
         run: uv run pytest -m integration
 
+  browser:
+    # Playwright and Lighthouse against the real app: built frontends, a fresh Postgres, the
+    # dev-only test login. The Quill upload-and-ask test needs a live model, so it runs only when
+    # the provider secrets and model variables are configured (it is skipped otherwise).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TRIAGE_ENV_FILE: ""
+      ENV: test
+      AUTH_TEST_HOOK: "true"
+      LOADGEN_ENABLED: "false"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      LLM_MODEL_QUILL_CHAT: ${{ vars.LLM_MODEL_QUILL_CHAT }}
+      LLM_MODEL_FALLBACK: ${{ vars.LLM_MODEL_FALLBACK }}
+      LLM_MODEL_EMBED: ${{ vars.LLM_MODEL_EMBED }}
+      E2E_SKIP_LLM: ${{ (secrets.NVIDIA_API_KEY == '' || vars.LLM_MODEL_QUILL_CHAT == '') && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python deps
+        run: uv sync --all-packages --locked
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - name: Node deps
+        run: pnpm install --frozen-lockfile
+      - name: Build both frontends where FastAPI serves them
+        run: make static
+      - name: Chromium for Playwright and Lighthouse
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Start the app
+        run: |
+          # Throwaway session secrets for this run only.
+          export SESSION_SECRET_QUILL="$(openssl rand -hex 32)" SESSION_SECRET_TRIAGE="$(openssl rand -hex 32)"
+          nohup uv run python -m app.serve --port 8000 > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/api/ready > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat app.log
+          exit 1
+
+      - name: Load replay seeds (if any are committed)
+        run: |
+          if ls replays/*.json > /dev/null 2>&1; then uv run python -m app.replays load; fi
+
+      - name: Playwright
+        run: make e2e
+
+      - name: Lighthouse (performance and accessibility >= 90)
+        run: make lighthouse
+
+      - name: Reports and app log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-reports
+          path: |
+            e2e/results/
+            e2e/lighthouse/
+            app.log
+          if-no-files-found: ignore
+
   secrets:
     runs-on: ubuntu-latest
     steps:
