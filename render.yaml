@@ -104,6 +104,10 @@ services:
         generateValue: true
       - key: QUILL_ADMIN_TOKEN
         generateValue: true
+      # Only the hash of the chaos token (`chaos token-hash`); the token itself stays off Render.
+      # Unset, the chaos switches refuse every request (no live benchmark).
+      - key: QUILL_OPS_CHAOS_TOKEN_SHA256
+        sync: false
 
       # --- GitHub
       - key: GITHUB_REPO

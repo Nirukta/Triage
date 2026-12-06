@@ -8,6 +8,8 @@
   parsing and embedding.
 - Triage: the admin from `TRIAGE_ADMIN_GITHUB_LOGIN` (role admin) and `benchmark-bot` (role
   viewer; it may approve only through the benchmark channel during an eval run).
+- Replays: `replays/*.json` are loaded as replay seeds (idempotent; `make seed-replays ARGS=--replace`
+  reloads them).
 - Knowledge: runbooks and the architecture note are (re)indexed.
 """
 
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -32,6 +35,7 @@ from app.triage.approvals import BENCHMARK_BOT
 from app.triage.settings import TriageSettings
 
 CORPUS = Path(__file__).resolve().parents[1] / "data" / "corpus"
+REPLAYS = Path(__file__).resolve().parents[1] / "replays"
 SUFFIXES = {".md", ".txt", ".pdf", ".docx"}
 
 
@@ -82,13 +86,21 @@ async def seed_triage_users(engine: AsyncEngine, admin_login: str | None) -> lis
     return [u for u, _ in users]
 
 
-async def main(corpus: Path, index: bool) -> None:
+async def main(corpus: Path, index: bool, seeds: dict[str, dict[str, Any]] | None = None) -> None:
     engine = make_engine(database_url(DatabaseSettings()))
     try:
         added, skipped = await seed_corpus(engine, QuillSettings().quill_demo_account, corpus)
         print(f"corpus: {added} documents queued for ingestion, {skipped} already present")
         users = await seed_triage_users(engine, TriageSettings().triage_admin_github_login)
         print(f"triage users: {', '.join(users)}")
+        if seeds:
+            from app.replays import load_seeds
+
+            loaded = await load_seeds(engine, seeds, replace=False)
+            print(
+                f"replays: {len(loaded)} seed file(s): "
+                + (", ".join(f"{k} {v}" for k, v in loaded.items()) or "none")
+            )
         if index:
             from app.triage.knowledge.indexer import index_static
 
@@ -103,5 +115,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--corpus", type=Path, default=CORPUS)
     parser.add_argument("--no-index", action="store_true", help="skip the knowledge index")
+    parser.add_argument("--no-replays", action="store_true", help="skip loading replays/*.json")
     args = parser.parse_args()
-    asyncio.run(main(args.corpus, not args.no_index))
+    replay_seeds = None
+    if not args.no_replays and REPLAYS.is_dir():
+        from app.replays import read_seeds
+
+        replay_seeds = read_seeds(REPLAYS)
+    asyncio.run(main(args.corpus, not args.no_index, replay_seeds))
