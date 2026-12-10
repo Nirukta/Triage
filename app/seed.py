@@ -71,18 +71,27 @@ async def seed_corpus(engine: AsyncEngine, account: str, corpus: Path) -> tuple[
 
 
 async def seed_triage_users(engine: AsyncEngine, admin_login: str | None) -> list[str]:
+    # GitHub logins are case-insensitive but sign-in stores them as GitHub spells them, so an
+    # existing user is matched without regard to case (no second "nirukta" next to "Nirukta").
     users = [(BENCHMARK_BOT, "viewer")]
-    if admin_login:
-        users.append((admin_login.lower(), "admin"))
+    if admin_login and admin_login.strip():
+        users.append((admin_login.strip(), "admin"))
     async with engine.begin() as conn:
         for login, role in users:
             await conn.execute(
                 text(
-                    "INSERT INTO triage.users (id, github_login, role) VALUES (:id, :l, :r) "
+                    "INSERT INTO triage.users (id, github_login, role) "
+                    "SELECT :id, :l, :r WHERE NOT EXISTS "
+                    "(SELECT 1 FROM triage.users WHERE lower(github_login) = lower(:l)) "
                     "ON CONFLICT (github_login) DO NOTHING"
                 ),
                 {"id": new_id(), "l": login, "r": role},
             )
+            if role == "admin":
+                await conn.execute(
+                    text("UPDATE triage.users SET role = 'admin' WHERE lower(github_login) = lower(:l)"),
+                    {"l": login},
+                )
     return [u for u, _ in users]
 
 
