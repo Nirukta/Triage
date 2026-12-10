@@ -8,6 +8,7 @@ import { formatDuration, timeAgo } from "../lib/format";
 import { type Theme, useTheme } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { InfoTip } from "./guide";
 import { DropdownMenu, type MenuItem } from "./overlays";
 import { Badge, type BadgeTone, Skeleton } from "./primitives";
 
@@ -17,16 +18,24 @@ export interface NavItem {
   href: string;
   icon?: ReactNode;
   active?: boolean;
+  /** One line shown on hover: what the page is for. */
+  hint?: string;
 }
 
 export interface AppShellProps {
   brand: ReactNode;
+  /** A few words under the brand saying what the app does. */
+  tagline?: ReactNode;
   nav: NavItem[];
   /** Renders a nav link; apps pass their router's Link. */
   renderLink: (item: NavItem, className: string) => ReactNode;
   user?: { login: string | null; role?: string | null } | null;
   userMenu?: MenuItem[];
   topBar?: ReactNode;
+  /** Pinned to the bottom of the sidebar (help links). */
+  sidebarFooter?: ReactNode;
+  /** Changes on navigation so each page fades in. */
+  pageKey?: string;
   children: ReactNode;
 }
 
@@ -49,12 +58,25 @@ export function ThemeToggle() {
   );
 }
 
-export function AppShell({ brand, nav, renderLink, user, userMenu, topBar, children }: AppShellProps) {
+export function AppShell({
+  brand,
+  tagline,
+  nav,
+  renderLink,
+  user,
+  userMenu,
+  topBar,
+  sidebarFooter,
+  pageKey,
+  children,
+}: AppShellProps) {
   const [open, setOpen] = useState(false);
   const linkClass = (active?: boolean) =>
     cn(
-      "flex items-center gap-2 rounded-md px-3 py-2 text-sm",
-      active ? "bg-surface-2 font-medium text-text" : "text-text-muted hover:bg-surface-2 hover:text-text",
+      "relative flex items-center gap-2.5 rounded-sm px-3 py-1.5 text-sm transition-colors [&_svg]:size-4 [&_svg]:shrink-0",
+      active
+        ? "bg-surface-2 font-medium text-text before:absolute before:inset-y-1 before:-left-3 before:w-0.5 before:bg-accent [&_svg]:text-accent"
+        : "text-text-muted hover:bg-surface-2/60 hover:text-text",
     );
   return (
     <div className="flex min-h-screen bg-bg text-text">
@@ -66,15 +88,19 @@ export function AppShell({ brand, nav, renderLink, user, userMenu, topBar, child
       </a>
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 w-56 flex-col border-r border-border bg-surface p-3 md:static md:flex",
+          "fixed inset-y-0 left-0 z-30 w-60 flex-col border-r border-border bg-surface p-3 md:sticky md:top-0 md:flex md:h-screen",
           open ? "flex" : "hidden",
         )}
       >
-        <div className="mb-4 px-2 py-1 text-base font-semibold">{brand}</div>
-        <nav aria-label="Main" className="flex flex-col gap-1">
+        <div className="mb-6 border-b border-border px-1 pt-1 pb-4">
+          <div className="font-mono text-sm font-medium tracking-[0.18em] uppercase">{brand}</div>
+          {tagline && <p className="mt-1 text-xs text-text-muted">{tagline}</p>}
+        </div>
+        <nav aria-label="Main" className="flex flex-col gap-0.5">
           {nav.map((item) => (
             <div
               key={item.href}
+              title={item.hint}
               onClick={() => {
                 setOpen(false);
               }}
@@ -83,9 +109,19 @@ export function AppShell({ brand, nav, renderLink, user, userMenu, topBar, child
             </div>
           ))}
         </nav>
+        {sidebarFooter && <div className="mt-auto pt-4">{sidebarFooter}</div>}
       </aside>
+      {open && (
+        <div
+          aria-hidden
+          className="fixed inset-0 z-20 bg-black/40 md:hidden"
+          onClick={() => {
+            setOpen(false);
+          }}
+        />
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-bg/90 px-4 backdrop-blur">
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border bg-bg px-4">
           <Button
             variant="ghost"
             size="icon"
@@ -104,7 +140,7 @@ export function AppShell({ brand, nav, renderLink, user, userMenu, topBar, child
               label={user.role ? `${user.login} · ${user.role}` : user.login}
               items={userMenu ?? []}
               trigger={
-                <Button variant="outline" size="sm" aria-label="User menu">
+                <Button variant="outline" size="sm" aria-label={`${user.login}: account menu`}>
                   {user.login}
                 </Button>
               }
@@ -112,7 +148,9 @@ export function AppShell({ brand, nav, renderLink, user, userMenu, topBar, child
           ) : null}
         </header>
         <main id="main" className="min-w-0 flex-1 p-4 md:p-6">
-          {children}
+          <div key={pageKey} className="animate-in mx-auto max-w-7xl">
+            {children}
+          </div>
         </main>
       </div>
     </div>
@@ -123,16 +161,21 @@ export function PageHeader({
   title,
   description,
   actions,
+  icon,
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  icon?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
       <div>
-        <h1 className="text-lg font-semibold">{title}</h1>
-        {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
+        <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          {icon && <span className="text-text-muted [&_svg]:size-[18px]">{icon}</span>}
+          {title}
+        </h1>
+        {description && <p className="mt-1 max-w-2xl text-sm text-text-muted">{description}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -152,8 +195,8 @@ export function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-10 text-center">
-      <div className="text-text-muted">{icon ?? <Inbox className="size-8" />}</div>
+    <div className="animate-in flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border px-6 py-10 text-center">
+      <div className="mb-1 text-text-muted [&_svg]:size-6">{icon ?? <Inbox />}</div>
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-md text-sm text-text-muted">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
@@ -204,24 +247,75 @@ export function StatCard({
   value,
   hint,
   loading,
+  icon,
+  info,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   loading?: boolean;
+  icon?: ReactNode;
+  /** Plain-language explanation shown from a "?" next to the label. */
+  info?: ReactNode;
 }) {
+  const empty = value === "-" || value === "" || value === null;
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <p className="text-xs text-text-muted">{label}</p>
+    <div className="rounded-md border border-border bg-surface px-4 py-3">
+      <div className="flex items-center gap-1.5 font-mono text-[11px] tracking-wider text-text-muted uppercase">
+        {icon && <span className="[&_svg]:size-3.5">{icon}</span>}
+        <span>{label}</span>
+        {info && <InfoTip label={`About ${label}`}>{info}</InfoTip>}
+      </div>
       {loading ? (
         <Skeleton className="mt-2 h-7 w-20" />
       ) : (
-        <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+        <p
+          className={cn(
+            "mt-2 font-mono text-[26px] leading-none font-medium tabular-nums",
+            empty && "text-text-muted",
+          )}
+        >
+          {empty ? "—" : value}
+        </p>
       )}
-      {hint && <p className="mt-1 text-xs text-text-muted">{hint}</p>}
+      {hint && <p className="mt-2 text-xs text-text-muted">{hint}</p>}
     </div>
   );
 }
+
+/** Plain-language names for incident and document states. */
+const STATUS_LABEL: Record<string, string> = {
+  queued: "Waiting",
+  investigating: "Investigating",
+  awaiting_approval: "Needs approval",
+  remediating: "Applying fix",
+  verifying: "Checking fix",
+  resolved: "Resolved",
+  inconclusive: "Inconclusive",
+  closed: "Closed",
+  ready: "Ready",
+  failed: "Failed",
+  quarantined: "Blocked",
+  uploaded: "Uploaded",
+  parsing: "Reading",
+  chunking: "Splitting",
+  embedding: "Indexing",
+  supported: "Supported",
+  refuted: "Ruled out",
+  open: "Open",
+};
+
+/** States that are still moving get a pulsing dot. */
+const MOVING = new Set([
+  "queued",
+  "investigating",
+  "remediating",
+  "verifying",
+  "uploaded",
+  "parsing",
+  "chunking",
+  "embedding",
+]);
 
 const STATUS_TONE: Record<string, BadgeTone> = {
   queued: "neutral",
@@ -244,12 +338,17 @@ const STATUS_TONE: Record<string, BadgeTone> = {
 };
 
 export function statusLabel(status: string): string {
-  return status.replace(/_/g, " ");
+  const known = STATUS_LABEL[status];
+  if (known) return known;
+  const words = status.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const moving = MOVING.has(status);
   return (
     <Badge tone={STATUS_TONE[status] ?? "neutral"} className={className}>
+      <span aria-hidden className={cn("size-1.5 bg-current", moving && "rounded-full")} />
       {statusLabel(status)}
     </Badge>
   );
@@ -257,7 +356,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
 
 export function SeverityBadge({ severity }: { severity: string }) {
   const tone: BadgeTone = severity === "critical" ? "critical" : severity === "warning" ? "warning" : "info";
-  return <Badge tone={tone}>{severity}</Badge>;
+  return <Badge tone={tone}>{severity.charAt(0).toUpperCase() + severity.slice(1)}</Badge>;
 }
 
 /** Relative time that refreshes every 30 s; the full timestamp is in the title. */

@@ -20,7 +20,7 @@ export function StatusStepper({ status }: { status: string | null }) {
           >
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
+                "inline-flex items-center gap-1 rounded-sm border px-1.5 py-px",
                 state === "done" && "border-status-resolved text-status-resolved",
                 state === "current" && "border-accent bg-accent/10 font-medium text-accent",
                 state === "todo" && "border-border text-text-muted",
@@ -59,7 +59,9 @@ export function IncidentHeader({
         <h1 className="text-lg font-semibold">{incident.title}</h1>
         <SeverityBadge severity={incident.severity} />
         {replay && (
-          <span className="rounded-full border border-chart-6 px-2 py-0.5 text-xs text-chart-6">replay</span>
+          <span className="rounded-sm border border-accent/40 bg-accent/10 px-1.5 py-px font-mono text-[11px] tracking-wider text-accent uppercase">
+            replay
+          </span>
         )}
       </div>
       <StatusStepper status={status} />

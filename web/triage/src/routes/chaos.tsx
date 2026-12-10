@@ -86,16 +86,30 @@ function ChaosPage() {
   return (
     <div>
       <PageHeader
+        icon={<Zap />}
         title="Chaos"
-        description="Inject a failure scenario into Quill and watch Triage investigate it."
+        description="Break Quill on purpose with a known failure, then watch Triage investigate it."
       />
       {status.isPending && <LoadingRows rows={2} />}
       {status.isError && <ErrorState error={status.error} onRetry={() => void status.refetch()} />}
       {status.data && !status.data.connected && (
         <EmptyState
           icon={<PlugZap className="size-8" />}
-          title="No chaos runner connected"
-          description='Run `make chaos ARGS="serve"` on a laptop with CHAOS_ALLOWED=true, then set CHAOS_RUNNER_URL and CHAOS_RUNNER_TOKEN on the service.'
+          title="Chaos testing is offline"
+          description={
+            <>
+              Chaos testing breaks Quill on purpose so you can watch Triage find and fix the problem. It runs
+              from a separate computer, which is not connected right now.
+              <details className="mt-3 text-left text-xs">
+                <summary className="cursor-pointer text-accent">How to connect it</summary>
+                <p className="mt-2">
+                  On a laptop with <code>CHAOS_ALLOWED=true</code>, run{" "}
+                  <code>make chaos ARGS=&quot;serve&quot;</code>, then set <code>CHAOS_RUNNER_URL</code> and{" "}
+                  <code>CHAOS_RUNNER_TOKEN</code> on the service.
+                </p>
+              </details>
+            </>
+          }
         />
       )}
       {status.data?.connected && (

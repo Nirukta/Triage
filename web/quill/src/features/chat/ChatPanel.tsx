@@ -22,10 +22,18 @@ export function ChatPanel({
   conversationId,
   onOpenCitation,
   placeholder,
+  suggestions = [],
+  autoAsk,
+  onAutoAsked,
 }: {
   conversationId: string;
   onOpenCitation?: (c: Citation) => void;
   placeholder?: string;
+  /** Example questions shown while the conversation is empty; clicking one asks it. */
+  suggestions?: string[];
+  /** A question to ask as soon as the conversation opens (from a suggestion elsewhere). */
+  autoAsk?: string;
+  onAutoAsked?: () => void;
 }) {
   const qc = useQueryClient();
   const messages = useMessages(conversationId);
@@ -82,13 +90,22 @@ export function ChatPanel({
     bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages.data?.length, pending?.answer]);
 
-  const send = () => {
-    const question = draft.trim();
+  const send = (text?: string) => {
+    const question = (text ?? draft).trim();
     if (!question || streaming) return;
     setDraft("");
     setPending({ question, answer: "", citations: [], error: null, firstTokenAt: null });
     void stream.start(`${API}/conversations/${conversationId}/messages`, { content: question });
   };
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!autoAsk || asked.current || !messages.isSuccess || messages.data.length > 0) return;
+    asked.current = true;
+    send(autoAsk);
+    onAutoAsked?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the empty conversation loads
+  }, [autoAsk, messages.isSuccess]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -97,9 +114,27 @@ export function ChatPanel({
         {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
         {messages.data?.length === 0 && !pending && (
           <EmptyState
-            icon={<MessageSquare className="size-8" />}
+            icon={<MessageSquare />}
             title="Ask a question"
-            description="Answers cite the passages they come from."
+            description="Quill answers only from your documents and links every claim to its source passage."
+            action={
+              suggestions.length > 0 ? (
+                <div className="flex max-w-xl flex-wrap justify-center gap-2">
+                  {suggestions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        send(q);
+                      }}
+                      className="rounded-sm border border-border bg-surface px-3 py-1.5 text-left text-sm transition-colors hover:border-accent hover:text-text"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              ) : undefined
+            }
           />
         )}
         {messages.data?.map((m) => (
@@ -108,6 +143,12 @@ export function ChatPanel({
         {pending && (
           <>
             <UserBubble text={pending.question} />
+            {waiting && !pending.error && (
+              <p className="flex items-center gap-2 text-sm text-text-muted" role="status">
+                <span aria-hidden className="inline-block h-3.5 w-1.5 animate-pulse bg-accent" />
+                Searching your documents…
+              </p>
+            )}
             <article
               aria-label="Answer"
               aria-busy={streaming}
@@ -140,7 +181,7 @@ export function ChatPanel({
         </div>
       )}
       <form
-        className="mt-2 flex items-end gap-2 border-t border-border pt-3"
+        className="mt-2 flex flex-wrap items-end gap-2 border-t border-border pt-3"
         onSubmit={(e) => {
           e.preventDefault();
           send();
@@ -172,6 +213,7 @@ export function ChatPanel({
             <Send className="size-4" />
           </Button>
         )}
+        <p className="w-full text-xs text-text-muted">Enter to send · Shift + Enter for a new line</p>
       </form>
     </div>
   );
@@ -179,7 +221,7 @@ export function ChatPanel({
 
 function UserBubble({ text }: { text: string }) {
   return (
-    <div className="ml-auto max-w-[85%] rounded-lg bg-accent px-3 py-2 text-sm whitespace-pre-wrap text-accent-fg">
+    <div className="ml-auto max-w-[85%] rounded-md border border-border bg-surface-2 px-3 py-2 text-sm whitespace-pre-wrap">
       {text}
     </div>
   );
