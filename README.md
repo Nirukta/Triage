@@ -91,6 +91,30 @@ relevant pull request, and through documents and an alert flood before each rele
 | Frontend | Vite, React, TypeScript, TanStack Router and Query, Tailwind, Recharts, React Flow | Live SSE dashboards, accessible UI |
 | Delivery | GitHub Actions, Render Blueprint, Trivy, gitleaks, pip-audit, Playwright, Lighthouse | CI/CD with security and quality gates |
 
+## Run it locally
+
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 24+ with pnpm, and GNU make.
+
+1. **Install:** `make install`.
+2. **Configure:** copy `.env.example` to `.env` and fill in at least these:
+   - `DATABASE_URL`: a Supabase project with the `vector` extension enabled.
+   - `NVIDIA_API_KEY`, `GROQ_API_KEY` and the `LLM_*` rows.
+   - The two `SESSION_SECRET_*` rows: any 32 random bytes each.
+   - The GitHub OAuth rows. Use OAuth apps whose callback URLs are
+     `http://localhost:8000/api/auth/callback` (Triage) and
+     `http://localhost:8000/quill/api/auth/callback` (Quill).
+   - `TRIAGE_ADMIN_GITHUB_LOGIN`: your GitHub login.
+3. **Set up the database:** run `make migrate`. Then run `make seed` (optional) to load the demo
+   documents, users and replays.
+4. **Start it** in one of two ways:
+   - **As it runs in production:** `make static` builds both frontends, then `make dev`. Open
+     <http://localhost:8000> for Triage and <http://localhost:8000/quill> for Quill.
+   - **While editing the frontend:** run `make dev` in one terminal and `pnpm dev` in another.
+     Open <http://localhost:5174> for Triage and <http://localhost:5173/quill/> for Quill. Pages
+     reload as you save.
+
+Stop the server with Ctrl+C. `make check` runs every lint, type check and unit test.
+
 ## Run it on Render's free tier
 
 1. Fork the repo and create a Supabase project (enable `vector`), a Grafana Cloud stack, NVIDIA
