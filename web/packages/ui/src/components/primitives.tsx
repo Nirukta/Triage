@@ -54,15 +54,15 @@ export type BadgeTone =
   | "info";
 
 const tones: Record<BadgeTone, string> = {
-  neutral: "border-border text-text-muted",
-  accent: "border-accent text-accent",
-  investigating: "border-status-investigating text-status-investigating",
-  awaiting: "border-status-awaiting text-status-awaiting",
-  resolved: "border-status-resolved text-status-resolved",
-  inconclusive: "border-status-inconclusive text-status-inconclusive",
-  critical: "border-sev-critical text-sev-critical",
-  warning: "border-sev-warning text-sev-warning",
-  info: "border-sev-info text-sev-info",
+  neutral: "border-border bg-surface-2 text-text-muted",
+  accent: "border-accent/40 bg-accent/10 text-accent",
+  investigating: "border-status-investigating/40 bg-status-investigating/10 text-status-investigating",
+  awaiting: "border-status-awaiting/40 bg-status-awaiting/10 text-status-awaiting",
+  resolved: "border-status-resolved/40 bg-status-resolved/10 text-status-resolved",
+  inconclusive: "border-status-inconclusive/40 bg-status-inconclusive/10 text-status-inconclusive",
+  critical: "border-sev-critical/40 bg-sev-critical/10 text-sev-critical",
+  warning: "border-sev-warning/40 bg-sev-warning/10 text-sev-warning",
+  info: "border-sev-info/40 bg-sev-info/10 text-sev-info",
 };
 
 export function Badge({
@@ -73,7 +73,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-px text-xs font-medium whitespace-nowrap",
         tones[tone],
         className,
       )}
@@ -95,12 +95,9 @@ export function Progress({ value, className, label }: { value: number; className
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
       aria-label={label}
-      className={cn("h-2 w-full overflow-hidden rounded-full bg-surface-2", className)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-sm bg-surface-2", className)}
     >
-      <div
-        className="h-full rounded-full bg-accent transition-[width] duration-500"
-        style={{ width: `${pct}%` }}
-      />
+      <div className="h-full bg-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -119,7 +116,7 @@ export function ScrollArea({ className, ...props }: ComponentProps<"div">) {
 }
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("rounded-lg border border-border bg-surface p-4", className)} {...props} />;
+  return <div className={cn("rounded-md border border-border bg-surface p-4", className)} {...props} />;
 }
 
 export function Table({ className, ...props }: ComponentProps<"table">) {
@@ -131,7 +128,12 @@ export function Table({ className, ...props }: ComponentProps<"table">) {
 }
 
 export function THead(props: ComponentProps<"thead">) {
-  return <thead className="bg-surface text-left text-xs text-text-muted" {...props} />;
+  return (
+    <thead
+      className="bg-surface-2 text-left font-mono text-[11px] tracking-wider text-text-muted uppercase"
+      {...props}
+    />
+  );
 }
 
 export function TH({ className, ...props }: ComponentProps<"th">) {

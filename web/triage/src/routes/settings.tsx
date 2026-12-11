@@ -5,6 +5,7 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  InfoTip,
   Input,
   Label,
   LoadingRows,
@@ -19,23 +20,73 @@ import {
 } from "@triage/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CircleSlash, Lock, Power } from "lucide-react";
+import { CheckCircle2, CircleSlash, Lock, Power, Settings } from "lucide-react";
 import { useState } from "react";
 
 import { API, client, hasRole, keys, useIntegrations, useMe, useSettings, useUsers } from "../api";
+import { CONNECTIONS, connectionLabel } from "../features/plain";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
 /** Budget keys and defaults (app/triage/agents/budget.py `Budgets`). */
-export const BUDGETS: { key: string; label: string; fallback: number; min: number; max: number }[] = [
-  { key: "tokens", label: "Tokens per incident", fallback: 150_000, min: 10_000, max: 1_000_000 },
-  { key: "rounds", label: "Investigation rounds", fallback: 3, min: 1, max: 6 },
-  { key: "telemetry_calls", label: "Telemetry tool calls", fallback: 12, min: 1, max: 50 },
-  { key: "changes_calls", label: "Changes tool calls", fallback: 10, min: 1, max: 50 },
-  { key: "single_calls", label: "Single-agent tool calls", fallback: 22, min: 1, max: 100 },
-  { key: "wall_clock_s", label: "Wall clock (seconds)", fallback: 480, min: 60, max: 3600 },
+export const BUDGETS: {
+  key: string;
+  label: string;
+  help: string;
+  fallback: number;
+  min: number;
+  max: number;
+}[] = [
+  {
+    key: "tokens",
+    label: "Tokens per incident",
+    help: "How much text the AI may read and write for one incident.",
+    fallback: 150_000,
+    min: 10_000,
+    max: 1_000_000,
+  },
+  {
+    key: "rounds",
+    label: "Investigation rounds",
+    help: "How many times the agents may go back for more evidence.",
+    fallback: 3,
+    min: 1,
+    max: 6,
+  },
+  {
+    key: "telemetry_calls",
+    label: "Telemetry tool calls",
+    help: "Lookups in metrics, logs and traces.",
+    fallback: 12,
+    min: 1,
+    max: 50,
+  },
+  {
+    key: "changes_calls",
+    label: "Changes tool calls",
+    help: "Lookups in recent commits, deploys and config changes.",
+    fallback: 10,
+    min: 1,
+    max: 50,
+  },
+  {
+    key: "single_calls",
+    label: "Single-agent tool calls",
+    help: "Lookups allowed when one agent does all the work.",
+    fallback: 22,
+    min: 1,
+    max: 100,
+  },
+  {
+    key: "wall_clock_s",
+    label: "Time limit (seconds)",
+    help: "The longest one investigation may run.",
+    fallback: 480,
+    min: 60,
+    max: 3600,
+  },
 ];
 
 /** Validates the budgets form; returns errors by key (empty when valid). */
@@ -68,7 +119,11 @@ function SettingsPage() {
     );
   return (
     <div className="space-y-8">
-      <PageHeader title="Settings" />
+      <PageHeader
+        icon={<Settings />}
+        title="Settings"
+        description="Safety switch, investigation limits, connections and who can do what."
+      />
       <KillSwitch />
       <Budgets />
       <Integrations />
@@ -89,10 +144,10 @@ function KillSwitch() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="kill" className="font-medium">
-            Kill switch
+            Safety switch
           </h2>
           <p className="text-sm text-text-muted">
-            When on, the executor refuses every action; investigations still run.
+            When on, no fix is ever applied, even an approved one. Investigations still run.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -121,7 +176,7 @@ function KillSwitch() {
         onConfirm={async () => {
           const next = await putSettings({ kill_switch: !on });
           qc.setQueryData(keys.settings, next);
-          toast({ title: next.kill_switch ? "Kill switch on" : "Kill switch off", tone: "success" });
+          toast({ title: next.kill_switch ? "Safety switch on" : "Safety switch off", tone: "success" });
         }}
       />
     </section>
@@ -148,10 +203,10 @@ function Budgets() {
       });
       qc.setQueryData(keys.settings, next);
       setValues(null);
-      toast({ title: "Budgets saved", tone: "success" });
+      toast({ title: "Limits saved", tone: "success" });
     } catch (err) {
       toast({
-        title: "Budgets not saved",
+        title: "Limits not saved",
         description: err instanceof Error ? err.message : undefined,
         tone: "error",
       });
@@ -161,10 +216,10 @@ function Budgets() {
   return (
     <section aria-labelledby="budgets" className="rounded-lg border border-border bg-surface p-4">
       <h2 id="budgets" className="font-medium">
-        Budgets
+        Investigation limits
       </h2>
       <p className="text-sm text-text-muted">
-        Hard limits per investigation; the agents stop and report when one runs out.
+        Caps for each investigation. When one runs out, the agents stop and report what they found.
       </p>
       <form
         className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -176,7 +231,10 @@ function Budgets() {
       >
         {BUDGETS.map((b) => (
           <div key={b.key}>
-            <Label htmlFor={`budget-${b.key}`}>{b.label}</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor={`budget-${b.key}`}>{b.label}</Label>
+              <InfoTip label={`About ${b.label}`}>{b.help}</InfoTip>
+            </div>
             <Input
               id={`budget-${b.key}`}
               inputMode="numeric"
@@ -197,7 +255,7 @@ function Budgets() {
         ))}
         <div className="sm:col-span-2 lg:col-span-3">
           <Button type="submit" disabled={values === null}>
-            Save budgets
+            Save limits
           </Button>
         </div>
       </form>
@@ -210,8 +268,11 @@ function Integrations() {
   return (
     <section aria-labelledby="integrations">
       <h2 id="integrations" className="mb-2 font-medium">
-        Integrations
+        Connections
       </h2>
+      <p className="mb-3 text-sm text-text-muted">
+        Services Triage reads from or reports to. Set up on the server, shown here for checking.
+      </p>
       {integrations.isPending && <LoadingRows rows={2} />}
       {integrations.isError && (
         <ErrorState error={integrations.error} onRetry={() => void integrations.refetch()} />
@@ -221,12 +282,15 @@ function Integrations() {
           <tbody>
             {Object.entries(integrations.data).map(([k, v]) => (
               <TR key={k}>
-                <TD>{k.replace(/_/g, " ")}</TD>
+                <TD>
+                  <span className="font-medium">{connectionLabel(k)}</span>
+                  <span className="block text-xs text-text-muted">{CONNECTIONS[k]?.help}</span>
+                </TD>
                 <TD>
                   {typeof v === "boolean" ? (
                     <Badge tone={v ? "resolved" : "neutral"}>
                       {v ? <CheckCircle2 className="size-3" /> : <CircleSlash className="size-3" />}
-                      {v ? "configured" : "not configured"}
+                      {v ? "Connected" : "Not set up"}
                     </Badge>
                   ) : (
                     <code className="text-xs">{v}</code>

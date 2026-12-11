@@ -1,5 +1,5 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
 import { refreshDocuments } from "../src/api";
 
@@ -32,4 +32,14 @@ test("refreshDocuments restarts a first load that started before the upload", as
 
   expect(calls).toBe(2);
   expect(qc.getQueryData(["documents", "", ""])).toEqual(["old", "uploaded"]);
+});
+
+describe("processingStep", () => {
+  it("moves forward through processing and has no step once settled", async () => {
+    const { processingStep } = await import("../src/features/library/status");
+    const order = ["uploaded", "parsing", "chunking", "embedding", "ready"].map((s) => processingStep(s)?.pct ?? -1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(processingStep("embedding")?.text).toBe("Indexing for search");
+    expect(processingStep("failed")).toBeNull();
+  });
 });

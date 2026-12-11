@@ -1,92 +1,92 @@
 /*
- * Design tokens (spec section 15). Light is the default; dark applies from the system preference
- * unless the user picked light, or when data-theme="dark" is set on <html>.
- * Text/background pairs are chosen to meet WCAG AA (4.5:1 for body text).
+ * Design tokens: "graphite and amber". Warm greys, one amber accent, flat surfaces.
+ * Light applies unless the system prefers dark (or data-theme="dark" is set on <html>).
+ * Text/background pairs meet WCAG AA (4.5:1 for body text).
  */
 :root {
-  --bg: #ffffff;
-  --surface: #f8fafc;
-  --surface-2: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --text-muted: #475569;
-  --accent: #4f46e5;
-  --accent-fg: #ffffff;
+  --bg: #f6f4f0;
+  --surface: #fffefb;
+  --surface-2: #efebe4;
+  --border: #ddd7cc;
+  --text: #1c1a17;
+  --text-muted: #5c564d;
+  --accent: #9a5b00;
+  --accent-fg: #fffefb;
 
-  --status-investigating: #1d4ed8;
-  --status-awaiting: #b45309;
-  --status-resolved: #15803d;
-  --status-inconclusive: #4b5563;
+  --status-investigating: #195f98;
+  --status-awaiting: #924306;
+  --status-resolved: #256a30;
+  --status-inconclusive: #5c564d;
 
-  --sev-critical: #b91c1c;
-  --sev-warning: #b45309;
-  --sev-info: #1d4ed8;
+  --sev-critical: #ac2227;
+  --sev-warning: #924306;
+  --sev-info: #195f98;
 
-  --chart-1: #4f46e5;
-  --chart-2: #0891b2;
-  --chart-3: #c2410c;
-  --chart-4: #15803d;
-  --chart-5: #be185d;
-  --chart-6: #7c3aed;
+  --chart-1: #b07410;
+  --chart-2: #1f6fb2;
+  --chart-3: #2f7d3b;
+  --chart-4: #c62a2f;
+  --chart-5: #2a8b87;
+  --chart-6: #8a7a5c;
 
-  --radius: 8px;
+  --radius: 4px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b0f17;
-    --surface: #111827;
-    --surface-2: #1f2937;
-    --border: #334155;
-    --text: #e5e7eb;
-    --text-muted: #9ca3af;
-    --accent: #818cf8;
-    --accent-fg: #0b0f17;
+    --bg: #0f0e0c;
+    --surface: #171512;
+    --surface-2: #211e1a;
+    --border: #2e2a25;
+    --text: #ece8e1;
+    --text-muted: #a39c90;
+    --accent: #e8a33d;
+    --accent-fg: #1a1206;
 
-    --status-investigating: #60a5fa;
-    --status-awaiting: #fbbf24;
-    --status-resolved: #4ade80;
-    --status-inconclusive: #9ca3af;
+    --status-investigating: #5aa9e6;
+    --status-awaiting: #f0883e;
+    --status-resolved: #57b36a;
+    --status-inconclusive: #8b8579;
 
-    --sev-critical: #f87171;
-    --sev-warning: #fbbf24;
-    --sev-info: #60a5fa;
+    --sev-critical: #ef5a5f;
+    --sev-warning: #f0883e;
+    --sev-info: #5aa9e6;
 
-    --chart-1: #6f78f5;
-    --chart-2: #12a8c0;
-    --chart-3: #e8590c;
-    --chart-4: #4ade80;
-    --chart-5: #f472b6;
-    --chart-6: #a78bfa;
+    --chart-1: #e8a33d;
+    --chart-2: #5aa9e6;
+    --chart-3: #57b36a;
+    --chart-4: #ef5a5f;
+    --chart-5: #3fb6b2;
+    --chart-6: #c2a878;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0b0f17;
-  --surface: #111827;
-  --surface-2: #1f2937;
-  --border: #334155;
-  --text: #e5e7eb;
-  --text-muted: #9ca3af;
-  --accent: #818cf8;
-  --accent-fg: #0b0f17;
+  --bg: #0f0e0c;
+  --surface: #171512;
+  --surface-2: #211e1a;
+  --border: #2e2a25;
+  --text: #ece8e1;
+  --text-muted: #a39c90;
+  --accent: #e8a33d;
+  --accent-fg: #1a1206;
 
-  --status-investigating: #60a5fa;
-  --status-awaiting: #fbbf24;
-  --status-resolved: #4ade80;
-  --status-inconclusive: #9ca3af;
+  --status-investigating: #5aa9e6;
+  --status-awaiting: #f0883e;
+  --status-resolved: #57b36a;
+  --status-inconclusive: #8b8579;
 
-  --sev-critical: #f87171;
-  --sev-warning: #fbbf24;
-  --sev-info: #60a5fa;
+  --sev-critical: #ef5a5f;
+  --sev-warning: #f0883e;
+  --sev-info: #5aa9e6;
 
-  --chart-1: #6f78f5;
-  --chart-2: #12a8c0;
-  --chart-3: #e8590c;
-  --chart-4: #4ade80;
-  --chart-5: #f472b6;
-  --chart-6: #a78bfa;
+  --chart-1: #e8a33d;
+  --chart-2: #5aa9e6;
+  --chart-3: #57b36a;
+  --chart-4: #ef5a5f;
+  --chart-5: #3fb6b2;
+  --chart-6: #c2a878;
   color-scheme: dark;
 }

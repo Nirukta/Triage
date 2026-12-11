@@ -70,7 +70,7 @@ export function Timeline({ steps, quiet = true }: { steps: StepEvent[]; quiet?: 
               setLane(l);
             }}
             className={cn(
-              "rounded-full border border-border px-2 py-0.5",
+              "rounded-sm border border-border px-1.5 py-px",
               lane === l ? "bg-surface-2 text-text" : "text-text-muted",
             )}
           >

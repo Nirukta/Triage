@@ -41,7 +41,7 @@ test.describe("Quill: upload, ask, cite, rate", () => {
 
     // The job runner parses and embeds the file; the badge follows the status stream.
     const card = page.getByRole("listitem").filter({ hasText: TITLE });
-    await expect(card.getByText("ready", { exact: true })).toBeVisible({ timeout: 120_000 });
+    await expect(card.getByText("Ready", { exact: true })).toBeVisible({ timeout: 120_000 });
 
     await card.getByRole("link", { name: TITLE }).click();
     await page.getByLabel("Question", { exact: true }).fill("How long can a bike stay in the bike room?");

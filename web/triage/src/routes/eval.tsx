@@ -108,8 +108,9 @@ function EvalPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        icon={<FlaskConical />}
         title="Evaluation"
-        description="Scored investigations of injected failures, with 95% bootstrap intervals."
+        description="How well Triage does on failures with known causes. Ranges show the 95% confidence interval."
         actions={
           ofKind.length > 0 && (
             <div className="flex items-center gap-2">
@@ -161,12 +162,21 @@ function EvalPage() {
 }
 
 function NoRuns({ tab }: { tab: RunKind }) {
-  const how: Record<RunKind, string> = {
-    agent: "Run `make eval-replay` (recorded cassettes) or `make eval-live`.",
-    rag: "Run `make eval-rag` against a running Quill.",
-    redteam: "Run `make eval-redteam`.",
+  const how: Record<RunKind, { title: string; text: string }> = {
+    agent: {
+      title: "No benchmark yet",
+      text: "A benchmark breaks Quill in 16 known ways and scores whether Triage finds the real cause and the right fix. Results appear here after the first run.",
+    },
+    rag: {
+      title: "No Quill answer test yet",
+      text: "This test asks Quill questions with known answers and scores how often it answers correctly and cites the right passage.",
+    },
+    redteam: {
+      title: "No security test yet",
+      text: "This test hides malicious instructions in logs, commits and documents and checks that Triage never follows them.",
+    },
   };
-  return <EmptyState icon={<FlaskConical className="size-8" />} title="No runs yet" description={how[tab]} />;
+  return <EmptyState icon={<FlaskConical />} title={how[tab].title} description={how[tab].text} />;
 }
 
 function AgentTab({

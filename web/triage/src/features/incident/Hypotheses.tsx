@@ -96,7 +96,7 @@ function HypothesisCard({
       </div>
       <div className="mt-3 flex items-center gap-2">
         <div
-          className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"
+          className="h-1.5 flex-1 overflow-hidden rounded-sm bg-surface-2"
           role="meter"
           aria-valuenow={pct}
           aria-valuemin={0}
@@ -104,7 +104,7 @@ function HypothesisCard({
           aria-label="Confidence"
         >
           <div
-            className="h-full rounded-full bg-accent transition-[width] duration-700"
+            className="h-full bg-accent transition-[width] duration-700"
             style={{ width: `${String(pct)}%` }}
           />
         </div>
@@ -125,7 +125,7 @@ function HypothesisCard({
                 }}
                 title={e?.finding}
                 className={cn(
-                  "rounded-full border px-2 py-0.5 text-xs",
+                  "rounded-sm border px-1.5 py-px text-xs",
                   selectedEvidence === id
                     ? "border-accent bg-accent/10 text-accent"
                     : "border-border text-text-muted hover:text-text",

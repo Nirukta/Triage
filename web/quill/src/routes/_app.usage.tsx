@@ -1,5 +1,6 @@
 import { EmptyState, ErrorState, formatNumber, PageHeader, Skeleton, StatCard } from "@triage/ui";
 import { createFileRoute } from "@tanstack/react-router";
+import { BarChart3, FileText, MessageSquare, Type } from "lucide-react";
 import { lazy, Suspense } from "react";
 
 import { useUsage } from "../api";
@@ -15,19 +16,29 @@ function UsagePage() {
   const usage = useUsage();
   return (
     <div>
-      <PageHeader title="Usage" description="This month, for your account." />
+      <PageHeader icon={<BarChart3 />} title="Usage" description="How much you have used Quill this month." />
       {usage.isError ? (
         <ErrorState error={usage.error} onRetry={() => void usage.refetch()} />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <StatCard
+              icon={<MessageSquare />}
+              info="Questions you asked in Chat this month."
               label="Questions"
               value={formatNumber(usage.data?.questions)}
               loading={usage.isPending}
             />
-            <StatCard label="Tokens" value={formatNumber(usage.data?.tokens)} loading={usage.isPending} />
             <StatCard
+              icon={<Type />}
+              info="Tokens are pieces of words. Each question uses some to read your passages and write the answer; there is a daily limit."
+              label="Tokens"
+              value={formatNumber(usage.data?.tokens)}
+              loading={usage.isPending}
+            />
+            <StatCard
+              icon={<FileText />}
+              info="Documents in your library."
               label="Documents"
               value={formatNumber(usage.data?.documents)}
               loading={usage.isPending}

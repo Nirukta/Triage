@@ -10,6 +10,7 @@ import {
   Select,
   SeverityBadge,
   StatusBadge,
+  statusLabel,
   Table,
   TD,
   TH,
@@ -18,7 +19,7 @@ import {
   TR,
 } from "@triage/ui";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Siren } from "lucide-react";
+import { Siren, X } from "lucide-react";
 
 import { type IncidentFilters, useIncidents } from "../api";
 
@@ -57,6 +58,10 @@ function IncidentsPage() {
   const { prev, ...filters } = Route.useSearch();
   const navigate = useNavigate({ from: "/incidents/" });
   const incidents = useIncidents(filters);
+  const navigateTo = useNavigate();
+  const filtered = Boolean(
+    filters.status || filters.severity || filters.service || filters.from || filters.to,
+  );
   // Changing a filter starts again from the first page.
   const setFilter = (key: keyof IncidentFilters, value: string) =>
     void navigate({
@@ -65,14 +70,18 @@ function IncidentsPage() {
 
   return (
     <div>
-      <PageHeader title="Incidents" description="Every incident Triage opened, newest first." />
+      <PageHeader
+        icon={<Siren />}
+        title="Incidents"
+        description="Every problem Triage has opened, newest first. Click one to see the evidence, the suggested fix and what happened."
+      />
       <div className="mb-4 flex flex-wrap gap-2">
         <Select
           aria-label="Status"
           className="w-44"
           placeholder="Any status"
           value={filters.status ?? ""}
-          options={STATUSES.map((v) => ({ value: v, label: v.replace(/_/g, " ") }))}
+          options={STATUSES.map((v) => ({ value: v, label: statusLabel(v) }))}
           onChange={(e) => {
             setFilter("status", e.target.value);
           }}
@@ -82,7 +91,7 @@ function IncidentsPage() {
           className="w-36"
           placeholder="Any severity"
           value={filters.severity ?? ""}
-          options={SEVERITIES.map((v) => ({ value: v, label: v }))}
+          options={SEVERITIES.map((v) => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }))}
           onChange={(e) => {
             setFilter("severity", e.target.value);
           }}
@@ -118,18 +127,29 @@ function IncidentsPage() {
             }}
           />
         </label>
+        {filtered && (
+          <Button variant="ghost" size="sm" onClick={() => void navigate({ search: {} })}>
+            <X className="size-4" /> Clear filters
+          </Button>
+        )}
       </div>
       {incidents.isPending && <LoadingRows rows={8} />}
       {incidents.isError && <ErrorState error={incidents.error} onRetry={() => void incidents.refetch()} />}
       {incidents.data?.items.length === 0 && (
         <EmptyState
           icon={<Siren className="size-8" />}
-          title="No incidents match"
-          description="Clear the filters, or open a recorded investigation."
+          title={filtered ? "No incidents match these filters" : "No incidents yet"}
+          description={
+            filtered
+              ? "Try fewer filters."
+              : "Incidents appear here when Quill has a problem. Meanwhile, watch a recorded one in Replays."
+          }
           action={
-            <Button variant="outline" onClick={() => void navigate({ search: {} })}>
-              Clear filters
-            </Button>
+            filtered ? (
+              <Button variant="outline" onClick={() => void navigate({ search: {} })}>
+                Clear filters
+              </Button>
+            ) : undefined
           }
         />
       )}
@@ -139,19 +159,30 @@ function IncidentsPage() {
             <THead>
               <tr>
                 <TH>ID</TH>
-                <TH>Title</TH>
+                <TH>What happened</TH>
                 <TH>Severity</TH>
                 <TH>Status</TH>
                 <TH>Service</TH>
-                <TH>Top root cause</TH>
-                <TH className="text-right">TTD</TH>
-                <TH className="text-right">Cost</TH>
+                <TH>Likely cause</TH>
+                <TH className="text-right" title="Time from opening the incident to the first diagnosis">
+                  Time to diagnose
+                </TH>
+                <TH className="text-right" title="AI cost at paid list prices">
+                  AI cost
+                </TH>
                 <TH>Opened</TH>
               </tr>
             </THead>
             <tbody>
               {incidents.data.items.map((i) => (
-                <TR key={i.id} className="hover:bg-surface">
+                <TR
+                  key={i.id}
+                  className="cursor-pointer transition-colors hover:bg-surface"
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("a")) return;
+                    void navigateTo({ to: "/incidents/$id", params: { id: i.id } });
+                  }}
+                >
                   <TD className="font-mono text-xs">
                     <Link to="/incidents/$id" params={{ id: i.id }} className="text-accent hover:underline">
                       {i.human_id}

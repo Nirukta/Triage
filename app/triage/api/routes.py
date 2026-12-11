@@ -89,7 +89,7 @@ def make_router(ctx: TriageContext) -> APIRouter:
 
     # ------------------------------------------------------------ auth
     async def upsert(user: GitHubUser) -> str:
-        admin = (ctx.settings.triage_admin_github_login or "").lower()
+        admin = (ctx.settings.triage_admin_github_login or "").strip().lower()
         role = "admin" if admin and user.github_login.lower() == admin else "viewer"
         async with ctx.engine.begin() as conn:
             row = (

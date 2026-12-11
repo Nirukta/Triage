@@ -1,6 +1,6 @@
 import { Button, Skeleton, ThemeToggle } from "@triage/ui";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { FileSearch, MessageSquareQuote, ShieldCheck } from "lucide-react";
+import { Feather, FileUp, MessageSquareQuote, MousePointerClick } from "lucide-react";
 
 import { API, useMe } from "../api";
 
@@ -8,21 +8,21 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-const FEATURES = [
+const STEPS = [
   {
-    icon: FileSearch,
-    title: "Your documents, searchable",
-    text: "Upload PDFs, Markdown or text. Quill splits and indexes them for search by meaning and by keyword.",
+    icon: FileUp,
+    title: "Upload your files",
+    text: "PDF, Word, Markdown or text. Quill reads and indexes them in a minute or two.",
   },
   {
     icon: MessageSquareQuote,
-    title: "Answers with citations",
-    text: "Every claim links to the passage it came from, so you can check it in one click.",
+    title: "Ask in plain words",
+    text: "Quill answers only from your files. If they do not say, it tells you instead of guessing.",
   },
   {
-    icon: ShieldCheck,
-    title: "Says when it does not know",
-    text: "If your documents do not contain the answer, Quill tells you instead of guessing.",
+    icon: MousePointerClick,
+    title: "Check the source",
+    text: "Every claim has a numbered source. Click it to see the exact passage highlighted.",
   },
 ];
 
@@ -32,7 +32,9 @@ function Landing() {
   return (
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4">
       <header className="flex h-16 items-center justify-between">
-        <span className="text-base font-semibold">Quill</span>
+        <span className="inline-flex items-center gap-2 font-mono text-sm font-medium tracking-[0.18em] uppercase">
+          <Feather className="size-4 text-accent" /> Quill
+        </span>
         <ThemeToggle />
       </header>
       <main id="main" className="flex flex-1 flex-col justify-center gap-10 py-12">
@@ -53,15 +55,27 @@ function Landing() {
             )}
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="rounded-lg border border-border bg-surface p-5">
-              <Icon className="size-5 text-accent" aria-hidden />
-              <h2 className="mt-3 font-medium">{title}</h2>
-              <p className="mt-1 text-sm text-text-muted">{text}</p>
-            </div>
-          ))}
-        </div>
+        <section aria-labelledby="how">
+          <h2 id="how" className="mb-4 font-mono text-[11px] tracking-wider text-text-muted uppercase">
+            How it works
+          </h2>
+          <ol className="grid gap-4 sm:grid-cols-3">
+            {STEPS.map(({ icon: Icon, title, text }, i) => (
+              <li
+                key={title}
+                style={{ animationDelay: `${String(i * 80)}ms` }}
+                className="animate-in relative rounded-lg border border-border bg-surface p-5 transition-colors hover:border-accent/60"
+              >
+                <span className="absolute top-4 right-4 font-mono text-xs text-text-muted">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <Icon className="size-5 text-accent" aria-hidden />
+                <h3 className="mt-3 font-medium">{title}</h3>
+                <p className="mt-1 text-sm text-text-muted">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
       </main>
     </div>
   );

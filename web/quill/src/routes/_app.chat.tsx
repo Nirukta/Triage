@@ -11,27 +11,30 @@ import {
   TimeAgo,
   toast,
 } from "@triage/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { MessagesSquare, Plus } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { FileUp, MessagesSquare, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useConversations, useCreateConversation, useDocuments } from "../api";
 import { ChatPanel } from "../features/chat/ChatPanel";
 
 export const Route = createFileRoute("/_app/chat")({
-  validateSearch: (s: Record<string, unknown>): { c?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { c?: string; ask?: string } => ({
     c: typeof s.c === "string" && s.c ? s.c : undefined,
+    ask: typeof s.ask === "string" && s.ask ? s.ask : undefined,
   }),
   component: ChatPage,
 });
 
 function ChatPage() {
-  const { c } = Route.useSearch();
+  const { c, ask } = Route.useSearch();
   const navigate = useNavigate();
   const conversations = useConversations();
   const [picking, setPicking] = useState(false);
   const docs = useDocuments();
+  const create = useCreateConversation();
   const titles = useMemo(() => new Map((docs.data ?? []).map((d) => [d.id, d.title])), [docs.data]);
+  const readyDocs = (docs.data ?? []).filter((d) => d.status === "ready");
   const selected = conversations.data?.find((x) => x.id === c) ?? (c ? undefined : conversations.data?.[0]);
 
   const openCitation = (cite: Citation) =>
@@ -88,21 +91,66 @@ function ChatPage() {
                 ))}
               </div>
             )}
-            <ChatPanel key={selected.id} conversationId={selected.id} onOpenCitation={openCitation} />
+            <ChatPanel
+              key={selected.id}
+              conversationId={selected.id}
+              onOpenCitation={openCitation}
+              suggestions={suggestionsFor(selected, titles)}
+              autoAsk={ask}
+              onAutoAsked={() => void navigate({ to: "/chat", search: { c: selected.id }, replace: true })}
+            />
           </>
+        ) : conversations.isSuccess && docs.isSuccess && readyDocs.length === 0 ? (
+          <EmptyState
+            icon={<FileUp />}
+            title="Add a document first"
+            description="Quill answers from your own files. Upload one in the Library; once it shows Ready, come back here."
+            action={
+              <Button asChild>
+                <Link to="/library">Go to the Library</Link>
+              </Button>
+            }
+          />
         ) : conversations.isSuccess ? (
           <EmptyState
-            icon={<MessagesSquare className="size-8" />}
-            title="No conversations yet"
-            description="Start a chat over all your documents or pick a few."
+            icon={<MessagesSquare />}
+            title="Ask your documents anything"
+            description={`Pick a question to start, or write your own. Quill searches your ${String(readyDocs.length)} ready document${readyDocs.length === 1 ? "" : "s"}.`}
             action={
-              <Button
-                onClick={() => {
-                  setPicking(true);
-                }}
-              >
-                New chat
-              </Button>
+              <div className="flex max-w-xl flex-col items-center gap-3">
+                <div className="flex flex-wrap justify-center gap-2">
+                  {starterQuestions(readyDocs.map((d) => d.title)).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      disabled={create.isPending}
+                      onClick={() => {
+                        void create
+                          .mutateAsync([])
+                          .then((conv) => navigate({ to: "/chat", search: { c: conv.id, ask: q } }))
+                          .catch((err: unknown) => {
+                            toast({
+                              title: "Could not start the chat",
+                              description: err instanceof Error ? err.message : undefined,
+                              tone: "error",
+                            });
+                          });
+                      }}
+                      className="rounded-sm border border-border bg-surface px-3 py-1.5 text-left text-sm transition-colors hover:border-accent hover:text-text disabled:opacity-50"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setPicking(true);
+                  }}
+                >
+                  <Plus className="size-4" /> Choose documents first
+                </Button>
+              </div>
             }
           />
         ) : null}
@@ -114,6 +162,29 @@ function ChatPage() {
       />
     </div>
   );
+}
+
+/** Example questions for a new conversation, using document titles where that helps. */
+function starterQuestions(titles: string[]): string[] {
+  const first = titles[0];
+  return [
+    "What topics do my documents cover?",
+    ...(first ? [`Summarise "${first}" in five bullet points`] : []),
+    "What are the most important points to know?",
+  ];
+}
+
+function suggestionsFor(conv: Conversation, titles: Map<string, string>): string[] {
+  if (conv.scope_document_ids.length === 1) {
+    const title = titles.get(conv.scope_document_ids[0] ?? "") ?? "this document";
+    return [
+      `Summarise "${title}" in five bullet points`,
+      "What are the key terms and what do they mean?",
+      "What questions does this document answer?",
+    ];
+  }
+  const scoped = conv.scope_document_ids.map((id) => titles.get(id)).filter((t): t is string => Boolean(t));
+  return starterQuestions(scoped.length ? scoped : [...titles.values()]);
 }
 
 function ScopeLabel({ conv, titles }: { conv: Conversation; titles: Map<string, string> }) {

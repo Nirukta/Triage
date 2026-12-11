@@ -21,11 +21,18 @@ import {
 } from "@triage/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FileText, LayoutGrid, List, Trash2, Upload } from "lucide-react";
+import { FileText, LayoutGrid, Library, List, MessageSquare, Trash2, Upload } from "lucide-react";
 import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { refreshDocuments, uploadDocument, useDeleteDocument, useDocuments } from "../api";
-import { LiveStatus } from "../features/library/DocumentStatus";
+import {
+  refreshDocuments,
+  uploadDocument,
+  useCreateConversation,
+  useDeleteDocument,
+  useDocuments,
+} from "../api";
+import { LiveProgress, LiveStatus } from "../features/library/DocumentStatus";
+import { isFinal } from "../features/library/status";
 import { useDebounced } from "../features/library/useDebounced";
 
 interface LibrarySearch {
@@ -43,7 +50,8 @@ export const Route = createFileRoute("/_app/library")({
   component: LibraryPage,
 });
 
-const ACCEPT = ".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain";
+const ACCEPT =
+  ".pdf,.docx,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain";
 
 interface UploadRow {
   key: string;
@@ -89,8 +97,9 @@ function LibraryPage() {
       className={dragging ? "rounded-lg outline-2 outline-dashed outline-accent" : undefined}
     >
       <PageHeader
+        icon={<Library />}
         title="Library"
-        description="Drop PDF, Markdown or text files anywhere on this page to upload them."
+        description="Your documents. Upload a file, wait until it is Ready, then ask questions about it."
         actions={
           <>
             <input
@@ -172,20 +181,34 @@ function LibraryPage() {
         </ul>
       )}
 
+      {docs.data && docs.data.length > 0 && <Summary docs={docs.data} />}
+      {dragging && (
+        <div className="pointer-events-none mb-4 rounded-lg border border-dashed border-accent bg-accent/5 p-6 text-center text-sm font-medium text-accent">
+          Drop to upload
+        </div>
+      )}
       {docs.isPending && <LoadingRows rows={6} />}
       {docs.isError && <ErrorState error={docs.error} onRetry={() => void docs.refetch()} />}
-      {docs.data?.length === 0 && (
-        <EmptyState
-          icon={<FileText className="size-8" />}
-          title={search.q || search.tag ? "No documents match" : "No documents yet"}
-          description={
-            search.q || search.tag
-              ? "Try another search or tag."
-              : "Upload a PDF, Markdown or text file to start asking questions."
-          }
-          action={<Button onClick={() => fileInput.current?.click()}>Upload files</Button>}
-        />
-      )}
+      {docs.data?.length === 0 &&
+        (search.q || search.tag ? (
+          <EmptyState
+            icon={<FileText />}
+            title="No documents match"
+            description="Try another search or tag."
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            className="animate-in flex w-full flex-col items-center gap-3 rounded-lg border-2 border-dashed border-border p-12 text-center transition-colors hover:border-accent hover:bg-accent/5"
+          >
+            <Upload className="size-6 text-text-muted" />
+            <span className="font-medium">Drag files here, or click to choose</span>
+            <span className="text-sm text-text-muted">
+              PDF, Word, Markdown or text. Quill reads and indexes them, then you can ask questions.
+            </span>
+          </button>
+        ))}
       {docs.data &&
         docs.data.length > 0 &&
         (view === "grid" ? <DocumentGrid docs={docs.data} /> : <DocumentTable docs={docs.data} />)}
@@ -255,7 +278,10 @@ function DocumentGrid({ docs }: { docs: QuillDocument[] }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {docs.map((d) => (
-        <li key={d.id} className="flex flex-col rounded-lg border border-border bg-surface p-4">
+        <li
+          key={d.id}
+          className="animate-in flex flex-col rounded-lg border border-border bg-surface p-4 transition-colors hover:border-accent/60"
+        >
           <div className="flex items-start justify-between gap-2">
             <Link
               to="/documents/$id"
@@ -264,7 +290,7 @@ function DocumentGrid({ docs }: { docs: QuillDocument[] }) {
             >
               {d.title}
             </Link>
-            <LiveStatus doc={d} />
+            <LiveProgress doc={d} />
           </div>
           <p className="mt-1 text-xs text-text-muted">
             {d.mime.includes("pdf") ? "PDF" : d.mime.includes("markdown") ? "Markdown" : "Text"} ·{" "}
@@ -276,9 +302,14 @@ function DocumentGrid({ docs }: { docs: QuillDocument[] }) {
               <Badge key={t}>{t}</Badge>
             ))}
           </div>
-          <div className="mt-auto flex items-center justify-between pt-3 text-xs text-text-muted">
-            <TimeAgo iso={d.created_at} />
-            <DeleteButton doc={d} />
+          <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs text-text-muted">
+            <span>
+              Added <TimeAgo iso={d.created_at} />
+            </span>
+            <span className="flex items-center gap-1">
+              <AskButton doc={d} />
+              <DeleteButton doc={d} />
+            </span>
           </div>
         </li>
       ))}
@@ -324,11 +355,56 @@ function DocumentTable({ docs }: { docs: QuillDocument[] }) {
               <TimeAgo iso={d.created_at} />
             </TD>
             <TD className="text-right">
-              <DeleteButton doc={d} />
+              <span className="inline-flex items-center gap-1">
+                <AskButton doc={d} />
+                <DeleteButton doc={d} />
+              </span>
             </TD>
           </TR>
         ))}
       </tbody>
     </Table>
+  );
+}
+
+function Summary({ docs }: { docs: QuillDocument[] }) {
+  const ready = docs.filter((d) => d.status === "ready").length;
+  const working = docs.filter((d) => !isFinal(d.status)).length;
+  const failed = docs.length - ready - working;
+  return (
+    <p className="mb-4 text-sm text-text-muted" aria-live="polite">
+      {docs.length} document{docs.length === 1 ? "" : "s"} · {ready} ready
+      {working > 0 && ` · ${String(working)} being processed`}
+      {failed > 0 && ` · ${String(failed)} could not be read`}
+    </p>
+  );
+}
+
+/** Starts a chat limited to this document. */
+function AskButton({ doc }: { doc: QuillDocument }) {
+  const create = useCreateConversation();
+  const navigate = useNavigate();
+  if (doc.status !== "ready") return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={create.isPending}
+      aria-label={`Ask about ${doc.title}`}
+      onClick={() => {
+        void create
+          .mutateAsync([doc.id])
+          .then((conv) => navigate({ to: "/chat", search: { c: conv.id } }))
+          .catch((err: unknown) => {
+            toast({
+              title: "Could not start the chat",
+              description: err instanceof Error ? err.message : undefined,
+              tone: "error",
+            });
+          });
+      }}
+    >
+      <MessageSquare className="size-3.5" /> Ask
+    </Button>
   );
 }

@@ -21,16 +21,17 @@ function ReplaysPage() {
   return (
     <div>
       <PageHeader
+        icon={<History />}
         title="Replays"
-        description="Recorded investigations, played back step by step from their timestamps."
+        description="Recorded investigations you can watch step by step, from the first alert to the fix."
       />
       {replays.isPending && <LoadingRows rows={4} />}
       {replays.isError && <ErrorState error={replays.error} onRetry={() => void replays.refetch()} />}
       {replays.data?.items.length === 0 && (
         <EmptyState
           icon={<History className="size-8" />}
-          title="No recorded investigations"
-          description="Load them with `make seed-replays`."
+          title="No recorded investigations yet"
+          description="Recorded investigations let you watch Triage work through a real incident, step by step. They appear here once some are saved."
         />
       )}
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
