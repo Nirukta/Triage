@@ -12,7 +12,7 @@ What was built, where it differs from the plan, what is still open, and how to r
 - **Quill ops** (`app/quill_ops`): versioned config, operational flags, hidden chaos switches, and
   deploy and restart events, behind separate read, write and chaos tokens.
 - **Observability**: OpenTelemetry straight to Grafana Cloud, the metric catalogue, GenAI spans,
-  structured logs, 5 dashboards and 7 alert rules as code (`infra/grafana`).
+  structured logs, 5 dashboards and 8 alert rules as code (`infra/grafana`).
 - **Triage backend** (`app/triage`): alert intake with dedupe and grouping, a Grafana alert
   poller, an Isolation Forest plus robust-baseline anomaly detector that retrains nightly, the
   Postgres job queue (2 concurrent investigations), SSE step streams with resume.

@@ -44,6 +44,19 @@ rules:
         / sum(rate(quill_llm_requests_total[5m]))
     condition: $A > 0.10
 
+  # A failed answer is an SSE `error` event on a 200 response, so QuillHighErrorRate cannot see it.
+  - uid: quill-llm-errors
+    title: QuillLLMErrors
+    for: 5m
+    severity: critical
+    service: quill-api
+    summary: More than 20% of chat requests to the LLM provider fail.
+    queries:
+      A: >-
+        sum(rate(quill_llm_requests_total{model=~"quill-chat|fallback-chat",outcome="error"}[10m]))
+        / sum(rate(quill_llm_requests_total{model=~"quill-chat|fallback-chat"}[10m]))
+    condition: $A > 0.20
+
   - uid: quill-llm-cost-spike
     title: QuillLLMCostSpike
     for: 10m

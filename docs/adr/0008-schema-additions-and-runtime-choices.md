@@ -42,7 +42,8 @@ settle. Each choice below is the smallest change that keeps the spec's intent.
    Render, and holds the chaos and write credentials.
 9. **The seventh alert rule is `MemoryHigh`** (process memory) instead of `QuillDiskHigh`: there is
    no node exporter and no persistent disk on a free Render service; memory is what scenario S05
-   moves.
+   moves. An eighth rule, `QuillLLMErrors`, was added later: a failed chat answer is an SSE `error`
+   event on a 200 response, so the HTTP error-rate rule misses a provider outage.
 10. **Logs reach Loki through the OpenTelemetry bridge** with `service`, `event` and `level` as log
     attributes. One process hosts every logical service, so `service` comes from the logging
     module (`app.quill.*` → `quill-api`, `app.triage.*` → `triage`, ...), and LogQL filters on it.
