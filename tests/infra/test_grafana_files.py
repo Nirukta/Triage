@@ -83,6 +83,14 @@ def test_rule_payload_shape_and_own_label() -> None:
     assert payload["data"][-1]["model"]["expression"] == "$A > 3 || $B > 0.8"
 
 
+def test_ratios_and_quantiles_drop_nan_so_quiet_periods_do_not_fire() -> None:
+    for group in push.load_groups():
+        for rule in group.rules:
+            for expr in rule.queries.values():
+                if "histogram_quantile(" in expr or "/ sum" in expr:
+                    assert ">= 0" in expr, rule.title
+
+
 def test_restart_rule_uses_shared_query() -> None:
     rule = next(r for g in push.load_groups() for r in g.rules if r.title == "ServiceRestarts")
     assert rule.queries["A"] == APP_STARTS_15M
