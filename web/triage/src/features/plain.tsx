@@ -2,33 +2,39 @@
 import type { Step } from "@triage/ui";
 import { CheckCircle2, Search, ShieldCheck, Siren, Wrench } from "lucide-react";
 
-export const INCIDENT_STEPS: Step[] = [
-  {
-    title: "Detect",
-    icon: <Siren className="size-4" />,
-    text: "An alert or the anomaly detector notices Quill misbehaving and opens an incident.",
-  },
-  {
-    title: "Investigate",
-    icon: <Search className="size-4" />,
-    text: "AI agents read metrics, logs, traces and recent changes, then rank likely causes with evidence.",
-  },
-  {
-    title: "Propose a fix",
-    icon: <Wrench className="size-4" />,
-    text: "Triage suggests one safe action, such as rolling back a deploy, and checks it against safety rules.",
-  },
-  {
-    title: "You approve",
-    icon: <ShieldCheck className="size-4" />,
-    text: "Nothing changes until a person approves the fix, here or in Slack.",
-  },
-  {
-    title: "Fix and verify",
-    icon: <CheckCircle2 className="size-4" />,
-    text: "A non-AI executor applies the fix, Triage checks that Quill recovered and writes a postmortem.",
-  },
-];
+/** The five steps of an incident; `app` names the watched app once the user has picked one. */
+export function incidentSteps(app = "an app"): Step[] {
+  const it = app === "an app" ? "the app" : app;
+  return [
+    {
+      title: "Detect",
+      icon: <Siren className="size-4" />,
+      text: `An alert or the anomaly detector notices ${app} misbehaving and opens an incident.`,
+    },
+    {
+      title: "Investigate",
+      icon: <Search className="size-4" />,
+      text: "AI agents read metrics, logs, traces and recent changes, then rank likely causes with evidence.",
+    },
+    {
+      title: "Propose a fix",
+      icon: <Wrench className="size-4" />,
+      text: "Triage suggests one safe action, such as rolling back a deploy, and checks it against safety rules.",
+    },
+    {
+      title: "You approve",
+      icon: <ShieldCheck className="size-4" />,
+      text: "Nothing changes until a person approves the fix, here or in Slack.",
+    },
+    {
+      title: "Fix and verify",
+      icon: <CheckCircle2 className="size-4" />,
+      text: `A non-AI executor applies the fix, Triage checks that ${it} recovered and writes a postmortem.`,
+    },
+  ];
+}
+
+export const INCIDENT_STEPS = incidentSteps();
 
 /** Which step an incident in this state has reached (index into INCIDENT_STEPS). */
 export function stepOf(status: string): number {
@@ -55,7 +61,7 @@ export const STATUS_HELP: Record<string, string> = {
   investigating: "Agents are gathering evidence right now.",
   awaiting_approval: "A fix is ready and waits for a person to approve or reject it.",
   remediating: "The approved fix is being applied.",
-  verifying: "Checking that Quill has recovered.",
+  verifying: "Checking that the app has recovered.",
   resolved: "Fixed and verified.",
   inconclusive: "No cause was confirmed; read the evidence for leads.",
   closed: "Closed without further action.",

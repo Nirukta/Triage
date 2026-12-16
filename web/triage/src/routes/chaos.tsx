@@ -16,6 +16,7 @@ import { Lock, PlugZap, Zap } from "lucide-react";
 import { useState } from "react";
 
 import { API, client, hasRole, keys, useChaosStatus, useMe } from "../api";
+import { appName, useSelectedApp } from "../features/apps";
 
 export const Route = createFileRoute("/chaos")({
   component: ChaosPage,
@@ -46,6 +47,7 @@ function ChaosPage() {
   const admin = hasRole(me.data, "admin");
   const qc = useQueryClient();
   const status = useChaosStatus(admin);
+  const name = appName(useSelectedApp(), "an app");
   const [scenario, setScenario] = useState("S01");
   const [variant, setVariant] = useState("clean");
   const [confirm, setConfirm] = useState<"inject" | "reset" | null>(null);
@@ -88,7 +90,7 @@ function ChaosPage() {
       <PageHeader
         icon={<Zap />}
         title="Chaos"
-        description="Break Quill on purpose with a known failure, then watch Triage investigate it."
+        description={`Break ${name} on purpose with a known failure, then watch Triage investigate it.`}
       />
       {status.isPending && <LoadingRows rows={2} />}
       {status.isError && <ErrorState error={status.error} onRetry={() => void status.refetch()} />}
@@ -98,7 +100,7 @@ function ChaosPage() {
           title="Chaos testing is offline"
           description={
             <>
-              Chaos testing breaks Quill on purpose so you can watch Triage find and fix the problem. It runs
+              Chaos testing breaks {name} on purpose so you can watch Triage find and fix the problem. It runs
               from a separate computer, which is not connected right now.
               <details className="mt-3 text-left text-xs">
                 <summary className="cursor-pointer text-accent">How to connect it</summary>
@@ -179,7 +181,7 @@ function ChaosPage() {
         title={confirm === "inject" ? `Inject ${scenario} (${variant})?` : "Reset all chaos changes?"}
         description={
           confirm === "inject"
-            ? "This breaks the live Quill service on purpose until reset."
+            ? `This breaks the live ${name === "an app" ? "app" : name} on purpose until reset.`
             : "Restores the deploy, config and switches to the baseline."
         }
         danger={confirm === "inject"}

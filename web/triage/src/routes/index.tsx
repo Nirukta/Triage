@@ -32,7 +32,15 @@ import {
 import type { ReactNode } from "react";
 
 import { hasRole, useIncidents, useIntegrations, useMe, useOverview } from "../api";
-import { CONNECTIONS, connectionLabel, INCIDENT_STEPS, STATUS_HELP, stepOf } from "../features/plain";
+import { appName, useSelectedApp } from "../features/apps";
+import {
+  CONNECTIONS,
+  connectionLabel,
+  INCIDENT_STEPS,
+  incidentSteps,
+  STATUS_HELP,
+  stepOf,
+} from "../features/plain";
 
 export const Route = createFileRoute("/")({
   component: OverviewPage,
@@ -45,6 +53,7 @@ function OverviewPage() {
   const incidents = useIncidents({}, 15_000);
   const open = (incidents.data?.items ?? []).filter((i) => ACTIVE.includes(i.status));
   const o = overview.data;
+  const app = useSelectedApp();
   return (
     <div className="space-y-8">
       <PageHeader
@@ -54,7 +63,7 @@ function OverviewPage() {
       />
 
       <GuideCard id="triage-how-it-works" title="How Triage works">
-        <StepGuide steps={INCIDENT_STEPS} />
+        <StepGuide steps={incidentSteps(app ? app.name : undefined)} />
       </GuideCard>
 
       {overview.isError ? (
@@ -119,7 +128,7 @@ function OverviewPage() {
           <EmptyState
             icon={<CheckCircle2 />}
             title="All quiet: nothing is broken"
-            description="When Quill misbehaves, a new incident appears here on its own and the agents start investigating."
+            description={`When ${appName(app, "an app")} misbehaves, a new incident appears here on its own and the agents start investigating.`}
           />
         )}
         <ul className="space-y-3">
@@ -144,7 +153,7 @@ function OverviewPage() {
             to="/knowledge"
             icon={<BookOpen />}
             title="Read the runbooks"
-            text="What the agents know about fixing Quill."
+            text={`What the agents know about fixing ${appName(app, "your apps")}.`}
           />
           <QuickLink
             to="/eval"

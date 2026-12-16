@@ -26,7 +26,7 @@ from typing import Any
 from opentelemetry import trace
 
 from app.common.db import user_scope
-from app.common.errors import DomainError, RateLimited
+from app.common.errors import DomainError, RateLimited, UpstreamError
 from app.common.llm import StreamStats
 from app.common.logging import get_logger
 from app.common.metrics import METRICS
@@ -221,6 +221,8 @@ async def _stream_chat(ctx: QuillContext, plan: ChatPlan, span: Any) -> AsyncIte
                 ttft_ms = _elapsed_ms(plan.started)
             yield sse("token", {"text": tail})
         raw = "".join(parts)
+        if not raw.strip():  # e.g. a reasoning model that spent max_tokens thinking; never cache it
+            raise UpstreamError("The model returned an empty answer. Please try again.")
         ttft_ms = ttft_ms if ttft_ms is not None else _elapsed_ms(plan.started)
 
     cited = citations(raw, sources)

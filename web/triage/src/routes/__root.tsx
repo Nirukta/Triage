@@ -5,6 +5,8 @@ import { BookOpen, Bug, FlaskConical, Gauge, History, Settings, Siren, Zap } fro
 import type { ReactNode } from "react";
 
 import { API, client, hasRole, queryClient, useMe } from "../api";
+import { appName, useSelectedApp } from "../features/apps";
+import { AppSwitcher } from "../features/AppSwitcher";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: Root,
@@ -54,7 +56,7 @@ const NAV: Nav[] = [
     label: "Chaos",
     href: "/chaos",
     icon: <Zap className="size-4" />,
-    hint: "Break Quill on purpose to test Triage",
+    hint: "Break an app on purpose to test Triage",
     admin: true,
   },
   {
@@ -89,6 +91,7 @@ function Root() {
     run: () => void navigate({ to: n.href }),
   }));
   const signedIn = Boolean(me.data?.id);
+  const app = useSelectedApp();
   return (
     <>
       <AppShell
@@ -97,7 +100,7 @@ function Root() {
             <Bug className="size-4 text-accent" /> Triage
           </span>
         }
-        tagline="Finds and fixes what breaks in Quill"
+        tagline={`Finds and fixes what breaks in ${appName(app, "your apps")}`}
         pageKey={pathname}
         sidebarFooter={
           me.data?.demo_mode && !signedIn ? (
@@ -110,7 +113,11 @@ function Root() {
             </div>
           ) : null
         }
-        nav={nav}
+        nav={nav.map((n) =>
+          n.href === "/chaos"
+            ? { ...n, hint: `Break ${appName(app, "an app")} on purpose to test Triage` }
+            : n,
+        )}
         renderLink={(item, className) => (
           <Link to={item.href} className={className}>
             {item.icon}
@@ -121,14 +128,7 @@ function Root() {
         userMenu={[{ label: "Sign out", onSelect: () => void logout() }]}
         topBar={
           <>
-            {me.data?.demo_mode && (
-              <span
-                title="This is a public demo: visitors can look around without an account."
-                className="rounded-sm border border-accent/40 bg-accent/10 px-1.5 py-px font-mono text-[11px] tracking-wider text-accent uppercase"
-              >
-                Demo{signedIn ? "" : ": read only"}
-              </span>
-            )}
+            <AppSwitcher />
             <span className="ml-auto hidden items-center gap-1 text-xs text-text-muted sm:inline-flex">
               <Kbd>{IS_MAC ? "⌘" : "Ctrl"}</Kbd>
               <Kbd>K</Kbd> search

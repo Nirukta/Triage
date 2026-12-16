@@ -54,12 +54,13 @@ def metric_names(expr: str) -> set[str]:
     return found - FUNCTIONS
 
 
-def test_seven_alert_rules_with_spec_names() -> None:
+def test_alert_rule_names() -> None:
     rules = [r for g in push.load_groups() for r in g.rules]
     assert {r.title for r in rules} == {
         "QuillHighErrorRate",
         "QuillLatencySLO",
         "QuillLLMThrottling",
+        "QuillLLMErrors",
         "QuillLLMCostSpike",
         "QuillIngestionStalled",
         "ServiceRestarts",
