@@ -28,6 +28,7 @@ import { FlaskConical } from "lucide-react";
 import { lazy, type ReactNode, Suspense } from "react";
 
 import { useEvalRun, useEvalRuns } from "../api";
+import { useSelectedApp } from "../features/apps";
 import { Heatmap } from "../features/eval/Heatmap";
 import {
   ablationLabel,
@@ -48,11 +49,9 @@ const CostAccuracyChart = lazy(() =>
 );
 const TrendChart = lazy(() => import("../features/eval/EvalCharts").then((m) => ({ default: m.TrendChart })));
 
-const TABS: { value: RunKind; label: string }[] = [
-  { value: "agent", label: "Triage agents" },
-  { value: "rag", label: "Quill RAG" },
-  { value: "redteam", label: "Red team" },
-];
+const AGENT_TAB = { value: "agent", label: "Triage agents" } as const;
+const RAG_TAB = { value: "rag", label: "Quill answers" } as const;
+const REDTEAM_TAB = { value: "redteam", label: "Red team" } as const;
 
 interface EvalSearch {
   tab?: RunKind;
@@ -96,9 +95,14 @@ function EvalPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/eval" });
   const runs = useEvalRuns();
+  // The answer-quality test is about Quill, so its tab shows only once Quill is picked.
+  const app = useSelectedApp();
+  const TABS: { value: RunKind; label: string }[] =
+    app?.id === "quill" ? [AGENT_TAB, RAG_TAB, REDTEAM_TAB] : [AGENT_TAB, REDTEAM_TAB];
   const all = runs.data?.items ?? [];
   const linked = search.run ? all.find((r) => r.id === search.run) : undefined;
-  const tab: RunKind = search.tab ?? (linked ? runKind(linked) : "agent");
+  const wanted: RunKind = search.tab ?? (linked ? runKind(linked) : "agent");
+  const tab: RunKind = TABS.some((t) => t.value === wanted) ? wanted : "agent";
   const ofKind = all.filter((r) => runKind(r) === tab);
   const current = (linked && runKind(linked) === tab ? linked : undefined) ?? ofKind[0];
 
@@ -165,7 +169,7 @@ function NoRuns({ tab }: { tab: RunKind }) {
   const how: Record<RunKind, { title: string; text: string }> = {
     agent: {
       title: "No benchmark yet",
-      text: "A benchmark breaks Quill in 16 known ways and scores whether Triage finds the real cause and the right fix. Results appear here after the first run.",
+      text: "A benchmark breaks the watched app in 16 known ways and scores whether Triage finds the real cause and the right fix. Results appear here after the first run.",
     },
     rag: {
       title: "No Quill answer test yet",

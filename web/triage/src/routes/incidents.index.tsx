@@ -22,6 +22,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Siren, X } from "lucide-react";
 
 import { type IncidentFilters, useIncidents } from "../api";
+import { appName, useSelectedApp } from "../features/apps";
 
 const STATUSES = [
   "queued",
@@ -58,6 +59,7 @@ function IncidentsPage() {
   const { prev, ...filters } = Route.useSearch();
   const navigate = useNavigate({ from: "/incidents/" });
   const incidents = useIncidents(filters);
+  const app = useSelectedApp();
   const navigateTo = useNavigate();
   const filtered = Boolean(
     filters.status || filters.severity || filters.service || filters.from || filters.to,
@@ -142,7 +144,7 @@ function IncidentsPage() {
           description={
             filtered
               ? "Try fewer filters."
-              : "Incidents appear here when Quill has a problem. Meanwhile, watch a recorded one in Replays."
+              : `Incidents appear here when ${appName(app, "an app")} has a problem. Meanwhile, watch a recorded one in Replays.`
           }
           action={
             filtered ? (

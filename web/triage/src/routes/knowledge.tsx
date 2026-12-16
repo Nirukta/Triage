@@ -17,12 +17,17 @@ import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useKnowledge, useKnowledgeItem } from "../api";
+import { appName, useSelectedApp } from "../features/apps";
 import { cleanExcerpt } from "../features/plain";
 
 const KINDS = [
   { value: "runbook", label: "Runbooks", help: "Step-by-step guides for known problems." },
   { value: "incident", label: "Past incidents", help: "Reviewed postmortems the agents learn from." },
-  { value: "architecture", label: "Architecture", help: "How Quill is built, so agents know where to look." },
+  {
+    value: "architecture",
+    label: "Architecture",
+    help: "How the app is built, so agents know where to look.",
+  },
 ] as const;
 
 interface KnowledgeSearch {
@@ -44,6 +49,7 @@ function KnowledgePage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/knowledge" });
   const kind = search.kind ?? "runbook";
+  const app = useSelectedApp();
   const [text, setText] = useState(search.q ?? "");
   useEffect(() => {
     const t = setTimeout(() => {
@@ -84,7 +90,9 @@ function KnowledgePage() {
           }}
         />
       </div>
-      <p className="-mt-2 mb-4 text-sm text-text-muted">{KINDS.find((k) => k.value === kind)?.help}</p>
+      <p className="-mt-2 mb-4 text-sm text-text-muted">
+        {KINDS.find((k) => k.value === kind)?.help.replace("the app", appName(app, "the app"))}
+      </p>
       {items.isPending && <LoadingRows rows={5} />}
       {items.isError && <ErrorState error={items.error} onRetry={() => void items.refetch()} />}
       {items.data?.items.length === 0 && (
