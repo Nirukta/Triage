@@ -80,7 +80,7 @@ def test_rule_payload_shape_and_own_label() -> None:
     refs = [d["refId"] for d in payload["data"]]
     assert refs == ["A", "B", "COND"]
     assert payload["data"][0]["datasourceUid"] == "prom-uid"
-    assert payload["data"][-1]["model"]["expression"] == "$A > 3 || $B > 0.8"
+    assert payload["data"][-1]["model"]["expression"] == "$A > 3 || $B > 2.5"
 
 
 def test_ratios_and_quantiles_drop_nan_so_quiet_periods_do_not_fire() -> None:
