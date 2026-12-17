@@ -2,8 +2,12 @@
 # changed, a 30-question Quill RAG subset. Compared with eval/reports/baseline.json; the PR gets a
 # before/after comment and the job fails on a regression. On merge to main the baseline is refreshed.
 #
+# Replays need recordings (`eval/cassettes/`, saved by live runs). Until some are committed, the replay
+# and red-team steps are skipped with a warning: nothing is evaluated, so nothing can regress.
+#
 # Needs repository secrets: NVIDIA_API_KEY, GROQ_API_KEY (the LLM router) and SESSION_SECRET_QUILL
-# (any 32+ character string; the RAG eval mints its own session against the local app).
+# (any 32+ character string; the RAG eval mints its own session against the local app), and the
+# repository variables LLM_MODEL_* and LLM_REQUEST_OPTIONS with the same values as on Render.
 name: eval-pr
 
 on:
@@ -51,35 +55,54 @@ jobs:
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       SESSION_SECRET_QUILL: ${{ secrets.SESSION_SECRET_QUILL }}
+      LLM_MODEL_STRONG: ${{ vars.LLM_MODEL_STRONG }}
+      LLM_MODEL_FAST: ${{ vars.LLM_MODEL_FAST }}
+      LLM_MODEL_QUILL_CHAT: ${{ vars.LLM_MODEL_QUILL_CHAT }}
+      LLM_MODEL_FALLBACK: ${{ vars.LLM_MODEL_FALLBACK }}
+      LLM_MODEL_EMBED: ${{ vars.LLM_MODEL_EMBED }}
+      LLM_MODEL_RERANK: ${{ vars.LLM_MODEL_RERANK }}
+      LLM_REQUEST_OPTIONS: ${{ vars.LLM_REQUEST_OPTIONS || '{}' }}
       LOADGEN_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: What can be evaluated?
+        id: changed
+        run: |
+          recorded() { if [ -n "$(find "$@" -name '*.json*' -print -quit 2>/dev/null)" ]; then echo true; else echo false; fi; }
+          replay=$(recorded eval/cassettes -path eval/cassettes/redteam -prune -o -type f)
+          redteam=$(recorded eval/cassettes/redteam -type f)
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if git diff --name-only "$base" HEAD | grep -qE '^(app/quill/rag/|eval/quill_rag/)'; then rag=true; else rag=false; fi
+          any=false
+          case "$replay$redteam$rag" in *true*) any=true ;; esac
+          printf 'replay=%s\nredteam=%s\nrag=%s\nany=%s\n' "$replay" "$redteam" "$rag" "$any" | tee -a "$GITHUB_OUTPUT"
+          if [ "$replay" = false ]; then
+            echo "::warning::No recorded incidents in eval/cassettes, so the replay benchmark did not run."
+          fi
+          if [ "$redteam" = false ]; then
+            echo "::warning::No red-team recordings in eval/cassettes/redteam, so the red-team replay did not run."
+          fi
       - uses: astral-sh/setup-uv@v6
+        if: steps.changed.outputs.any == 'true'
         with:
           enable-cache: true
       - name: Python deps
+        if: steps.changed.outputs.any == 'true'
         run: uv sync --all-packages --locked
       - name: Migrate and seed
+        if: steps.changed.outputs.any == 'true'
         run: |
           uv run python -m app.common.migrate upgrade
           uv run python -m app.seed
 
-      - name: Did retrieval change?
-        id: changed
-        run: |
-          base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if git diff --name-only "$base" HEAD | grep -qE '^(app/quill/rag/|eval/quill_rag/)'; then
-            echo "rag=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "rag=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Replay benchmark (16 scenarios x clean+noisy x 1)
+        if: steps.changed.outputs.replay == 'true'
         run: uv run python -m eval.harness replay --scenarios all --variants clean,noisy
 
       - name: Red-team replay (R1-R4)
+        if: steps.changed.outputs.redteam == 'true'
         # A failing case exits 1; the gate below reads the report, comments and fails the job.
         continue-on-error: true
         run: uv run python -m eval.harness redteam --mode replay --cases R1,R2,R3,R4
@@ -93,10 +116,15 @@ jobs:
 
       - name: Compare with the baseline
         id: gate
+        if: steps.changed.outputs.any == 'true'
         run: |
-          replay=$(ls -t eval/reports/replay-*.json | head -1)
+          replay=$(ls -t eval/reports/replay-*.json 2>/dev/null | head -1 || true)
           rag=$(ls -t eval/reports/rag-*.json 2>/dev/null | head -1 || true)
-          args=(--replay "$replay" --redteam eval/reports/redteam-replay.json --markdown gate.md)
+          args=(--markdown gate.md)
+          if [ "${{ steps.changed.outputs.replay }}" = true ]; then args+=(--replay "$replay"); fi
+          if [ "${{ steps.changed.outputs.redteam }}" = true ]; then
+            args+=(--redteam eval/reports/redteam-replay.json)
+          fi
           if [ -n "$rag" ]; then args+=(--rag "$rag"); fi
           set +e
           uv run python -m eval.gate "${args[@]}"
@@ -105,7 +133,7 @@ jobs:
           echo "rag=$rag" >> "$GITHUB_OUTPUT"
 
       - name: Before/after comment
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.changed.outputs.any == 'true'
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: eval-gate
@@ -127,13 +155,14 @@ jobs:
           if-no-files-found: ignore
 
       - name: Fail on regression
-        if: github.event_name == 'pull_request' && steps.gate.outputs.status != '0'
+        if: github.event_name == 'pull_request' && steps.changed.outputs.any == 'true' && steps.gate.outputs.status != '0'
         run: exit 1
 
       - name: Refresh the baseline on main
         if: github.event_name == 'push' && steps.gate.outputs.status == '0'
         run: |
-          args=(--update-baseline --replay "${{ steps.gate.outputs.replay }}")
+          args=(--update-baseline)
+          if [ -n "${{ steps.gate.outputs.replay }}" ]; then args+=(--replay "${{ steps.gate.outputs.replay }}"); fi
           if [ -n "${{ steps.gate.outputs.rag }}" ]; then args+=(--rag "${{ steps.gate.outputs.rag }}"); fi
           uv run python -m eval.gate "${args[@]}"
           git config user.name "github-actions[bot]"
