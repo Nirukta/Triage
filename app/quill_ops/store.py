@@ -22,6 +22,7 @@ from app.common.grafana import Annotator
 from app.common.ids import new_id
 from app.common.logging import get_logger
 from app.quill_ops.baseline import BASELINE_CONFIG, CONFIG_KEYS, HIDDEN_FLAGS, OPERATIONAL_FLAGS
+from app.quill_ops.boot import ENV_PREFIX, diff_settings, start_reason
 
 log = get_logger(__name__)
 
@@ -64,6 +65,7 @@ class OpsStore:
         self._annotator = annotator or Annotator()
         self._ttl_s = ttl_s
         self._snapshot = _Snapshot()
+        self._boot_id: str | None = None
 
     # ------------------------------------------------------------ cache
     async def refresh(self) -> None:
@@ -365,23 +367,61 @@ class OpsStore:
 
     # ------------------------------------------------------------ boot records
     async def record_boot(
-        self, deploy_sha: str, alembic_head: str | None, actor: str = "render"
+        self,
+        deploy_sha: str,
+        alembic_head: str | None,
+        actor: str = "render",
+        *,
+        settings: dict[str, str] | None = None,
+        instance: str | None = None,
     ) -> dict[str, Any]:
-        """Write the boot record; also a deploy record when the SHA changed since the last boot."""
+        """Write the boot record with the reason for the start; also a deploy record when the SHA
+        changed since the last boot, and a config record for each host setting that changed."""
+        boot_id = new_id()
         async with self._engine.begin() as conn:
-            previous = await conn.scalar(
-                text(
-                    "SELECT new_value->>'deploy_sha' FROM quill.ops_events WHERE kind = 'service' "
-                    "AND new_value->>'action' = 'start' ORDER BY at DESC LIMIT 1"
+            before = _load(
+                await conn.scalar(
+                    text(
+                        "SELECT new_value FROM quill.ops_events WHERE kind = 'service' "
+                        "AND new_value->>'action' = 'start' ORDER BY at DESC LIMIT 1"
+                    )
                 )
             )
+            previous = before.get("deploy_sha") if before else None
+            stopped = bool(
+                before
+                and before.get("boot_id")
+                and await conn.scalar(
+                    text(
+                        "SELECT true FROM quill.ops_events WHERE kind = 'service' "
+                        "AND new_value->>'action' = 'stop' AND new_value->>'boot_id' = :boot LIMIT 1"
+                    ),
+                    {"boot": before["boot_id"]},
+                )
+            )
+            old_settings = before.get("settings") if before else None
+            changes = [] if settings is None else diff_settings(old_settings, settings)
             record = {
                 "action": "start",
+                "boot_id": boot_id,
+                "instance": instance,
                 "deploy_sha": deploy_sha,
                 "previous_sha": previous,
                 "alembic_head": alembic_head,
+                "reason": start_reason(
+                    before,
+                    deploy_sha=deploy_sha,
+                    instance=instance,
+                    changes=changes,
+                    previous_stopped=stopped,
+                ),
+                "settings": settings,
             }
             await self._event(conn, "service", "start", None, record, actor)
+            for c in changes:
+                await self._event(
+                    conn, "config", f"{ENV_PREFIX}{c.name}", {"value": c.old}, {"value": c.new}, actor
+                )
             if previous != deploy_sha:
                 await self._event(
                     conn,
@@ -396,11 +436,18 @@ class OpsStore:
                     },
                     actor,
                 )
+        self._boot_id = boot_id
         if previous != deploy_sha:
             await self._annotator.annotate(f"deploy {deploy_sha[:12]}", ["deploy"])
+        if changes:
+            names = ", ".join(c.name for c in changes)
+            await self._annotator.annotate(f"settings changed on the host: {names}", ["config"])
         return record
 
     async def record_service_event(self, action: str, deploy_sha: str, reason: str | None = None) -> None:
         await self.record_event(
-            "service", action, {"action": action, "deploy_sha": deploy_sha, "reason": reason}, SYSTEM_ACTOR
+            "service",
+            action,
+            {"action": action, "deploy_sha": deploy_sha, "reason": reason, "boot_id": self._boot_id},
+            SYSTEM_ACTOR,
         )

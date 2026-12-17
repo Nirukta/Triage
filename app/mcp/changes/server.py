@@ -21,6 +21,7 @@ from app.mcp.changes import migrations as mig
 from app.mcp.changes.clients.github import GitHub
 from app.mcp.toolkit import MAX_DIFF_LINES, Outcome, ToolFailure, ToolRuntime, parse_time
 from app.quill.rag.chunking import count_tokens
+from app.quill_ops.boot import ENV_PREFIX
 from app.quill_ops.interface import QuillOps
 from app.quill_ops.store import preview
 
@@ -47,6 +48,17 @@ class ChangesDeps:
 
 def _first_line(msg: str) -> str:
     return (msg or "").splitlines()[0][:200] if msg else ""
+
+
+def _value_preview(stored: dict[str, Any] | None) -> str:
+    value = (stored or {}).get("value")
+    return "(not set)" if value is None else preview(value)
+
+
+def _change_text(c: dict[str, Any]) -> str:
+    if c["key"].startswith(ENV_PREFIX):
+        return f"{c['key']} {c['old_value_preview']} → {c['new_value_preview']} at {c['at']}"
+    return f"{c['key']} v{c['old_version']}→v{c['new_version']}"
 
 
 def _as_text(value: Any) -> str:
@@ -214,10 +226,12 @@ def build_server(deps: ChangesDeps, rt: ToolRuntime) -> FastMCP:
 
     @mcp.tool()
     async def list_config_changes(since: datetime) -> dict[str, Any]:
-        """List runtime config changes (prompts, retrieval and model settings) with versions and previews.
+        """List config changes: prompts, retrieval and model settings, and settings edited on the host.
 
-        Use to check whether a setting or prompt changed near the incident start. Do not use for
-        feature flags (use list_flag_changes) or code (use list_deploys).
+        Use to check whether a setting or prompt changed near the incident start. Keys starting
+        with "env:" are host settings (for example env:LLM_MODEL_STRONG); their time is the restart
+        that applied them. Do not use for feature flags (use list_flag_changes) or code (use
+        list_deploys).
         Example: list_config_changes(since="2026-01-01T08:00:00Z")
         """
 
@@ -229,23 +243,20 @@ def build_server(deps: ChangesDeps, rt: ToolRuntime) -> FastMCP:
                     "key": e["subject"],
                     "old_version": (e["old_value"] or {}).get("version"),
                     "new_version": (e["new_value"] or {}).get("version"),
-                    "old_value_preview": preview((e["old_value"] or {}).get("value")),
-                    "new_value_preview": preview((e["new_value"] or {}).get("value")),
+                    "old_value_preview": _value_preview(e["old_value"]),
+                    "new_value_preview": _value_preview(e["new_value"]),
                     "actor": e["actor"],
                     "at": e["at"],
                 }
                 for e in events
             ][-MAX_LIST:]
+            if any(str(c["key"]).startswith(ENV_PREFIX) for c in changes):
+                notes.append("env: keys are set by an operator on the host; no action can revert them")
             return Outcome(
                 summary={"changes": changes},
                 full={"events": events},
                 finding=f"{len(changes)} config changes"
-                + (
-                    ": "
-                    + ", ".join(f"{c['key']} v{c['old_version']}→v{c['new_version']}" for c in changes[-3:])
-                    if changes
-                    else ""
-                ),
+                + (": " + ", ".join(_change_text(c) for c in changes[-3:]) if changes else ""),
                 query=f"config since {s.isoformat()}",
             )
 
@@ -382,8 +393,9 @@ def build_server(deps: ChangesDeps, rt: ToolRuntime) -> FastMCP:
 
     @mcp.tool()
     async def get_service_events(since: datetime) -> dict[str, Any]:
-        """List app starts, stops, restarts and memory-high records with the deployed SHA.
+        """List app starts, stops and memory-high records with the deployed SHA and the reason.
 
+        Each start says why it happened: a new version, settings changed on the host, or a crash.
         Use when there were restarts, gaps in telemetry or memory alerts. Do not use for deploy
         contents (use list_deploys).
         Example: get_service_events(since="2026-01-01T08:00:00Z")
@@ -401,11 +413,13 @@ def build_server(deps: ChangesDeps, rt: ToolRuntime) -> FastMCP:
                 }
                 for e in events
             ][-MAX_LIST:]
-            starts = sum(1 for i in items if i["action"] == "start")
+            starts = [i for i in items if i["action"] == "start"]
+            reasons = "; ".join(f"{i['at']} {i['reason'] or 'reason not recorded'}" for i in starts[-4:])
             return Outcome(
                 summary={"events": items},
                 full={"events": events},
-                finding=f"{len(items)} service events, {starts} starts",
+                finding=f"{len(items)} service events, {len(starts)} starts"
+                + (f": {reasons}" if starts else ""),
                 query=f"service events since {s.isoformat()}",
             )
 

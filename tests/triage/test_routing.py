@@ -13,6 +13,7 @@ from app.triage.agents.graph import (
     decide_route,
     merge_hypotheses,
     route_after_plan,
+    targets_host_setting,
     verify_route,
 )
 from app.triage.agents.state import Evidence, Hypothesis, IncidentDecision, ProposedAction, Task
@@ -41,10 +42,17 @@ def test_plan_fans_out_one_send_per_task_or_goes_to_assess() -> None:
 
 
 def test_decide_budget_exhausted_concludes() -> None:
-    assert decide_route(st(hypotheses=[h("a", "supported", 0.9)]), B, "tokens", True) == {
-        "route": "conclude",
-        "stop_reason": "budget:tokens",
-    }
+    stop = {"route": "conclude", "stop_reason": "budget:tokens"}
+    assert decide_route(st(hypotheses=[h("a", "open", 0.5)]), B, "tokens", True) == stop
+    supported = st(hypotheses=[h("a", "supported", 0.9)])
+    assert decide_route(supported.model_copy(update={"validated": ["a"]}), B, "tokens", True) == stop
+
+
+def test_decide_budget_exhausted_still_checks_a_supported_answer_once() -> None:
+    s = st(hypotheses=[h("a", "supported", 0.9)])
+    assert decide_route(s, B, "tokens", True) == {"route": "validate", "stop_reason": "budget:tokens"}
+    failed = s.model_copy(update={"validation_failures": {"a": 1}})
+    assert decide_route(failed, B, "tokens", True)["route"] == "conclude"
 
 
 def test_decide_supported_goes_to_validate_then_conclude() -> None:
@@ -119,3 +127,13 @@ def test_merge_keeps_old_and_drops_unknown_evidence_ids() -> None:
     merged = merge_hypotheses([h("a"), h("b")], [new], ev)
     assert [x.id for x in merged] == ["a", "b"]
     assert merged[0].evidence_ids == ["ev1"]
+
+
+def test_host_settings_are_never_proposed_for_revert() -> None:
+    def revert(key: str) -> ProposedAction:
+        return ProposedAction(
+            action=ActionName.revert_config, params={"key": key}, expected_effect="x", risk="low"
+        )
+
+    assert targets_host_setting(revert("env:LLM_MODEL_STRONG"))
+    assert not targets_host_setting(revert("prompt.chat"))

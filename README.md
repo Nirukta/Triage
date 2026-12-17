@@ -8,8 +8,9 @@ non-LLM executor applies it, and Triage verifies the recovery and writes the pos
 
 It measures its own accuracy on 16 injected failure scenarios with known root causes.
 
-- **Live demo:** pending deployment (Triage at `/`, Quill at `/quill`). Visitors can watch
-  recorded investigations and read the evaluation without signing in.
+- **Live demo:** [Triage](https://triage-p8lj.onrender.com) ·
+  [Quill](https://triage-p8lj.onrender.com/quill). Visitors can browse incidents and their evidence
+  without signing in.
 - **3-minute video and GIF:** pending (recorded from the live site).
 - How it fits together: [architecture](docs/architecture.md) · [security](docs/security.md) ·
   [evaluation](docs/evaluation.md) · [scenarios](docs/scenarios.md) ·

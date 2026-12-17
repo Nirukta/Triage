@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypeVar
 
 from opentelemetry import trace
@@ -124,8 +124,12 @@ class AgentLLM:
         agent: Agent = "orchestrator",
         history: Sequence[Mapping[str, Any]] = (),
         alias: str | None = None,
+        parse: Callable[[str], T] | None = None,
     ) -> T | None:
-        """One structured call with one retry; `None` (and an `error` step) on second failure."""
+        """One structured call with one retry; `None` (and an `error` step) on second failure.
+
+        `parse` replaces strict validation of the reply; it raises `ValueError` to ask again.
+        """
         messages: list[Mapping[str, Any]] = [
             system_message(prompt, output_model),
             *few_shot_messages(prompt),
@@ -136,6 +140,8 @@ class AgentLLM:
         for attempt in (1, 2):
             result = await self.call(prompt, messages, role=role, json_mode=True, alias=alias)
             try:
+                if parse is not None:
+                    return parse(result.content)
                 return output_model.model_validate_json(extract_json(result.content))
             except (ValidationError, ValueError) as exc:
                 error = str(exc)[:1500]

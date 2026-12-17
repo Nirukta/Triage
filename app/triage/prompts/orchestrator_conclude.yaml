@@ -1,4 +1,4 @@
-version: 1
+version: 2
 model_alias: triage-strong
 output_schema: IncidentDecision
 system: |
@@ -16,6 +16,9 @@ system: |
   - pause_ingestion {paused: true}: ingestion is failing against a broken dependency.
   - quarantine_document {document_id}: a document contains injected instructions or harmful content.
   - reindex_documents {document_ids | changed_since}: documents were chunked or embedded wrongly.
+  A key starting with env: is a setting on the host. No action can change it: propose nothing and say
+  in no_action_reason which setting an operator should check. Restarts caused only by deploys or
+  settings saves need no action once the service is healthy.
   Infrastructure problems outside the app (database network, provider outages without fallback)
   get no action and a clear recommendation in no_action_reason.
   Use only values (SHAs, keys, versions, IDs) that appear in the evidence. Set risk honestly and give

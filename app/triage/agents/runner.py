@@ -24,8 +24,9 @@ from pydantic import BaseModel
 from app.common.logging import get_logger
 from app.quill.rag.chunking import count_tokens
 from app.triage.agents.budget import MAX_TOOL_CALLS_PER_TURN, SPECIALIST_WALL_S, TOOL_TIMEOUT_S
-from app.triage.agents.llm import AgentLLM, extract_json, few_shot_messages, system_message
+from app.triage.agents.llm import AgentLLM, few_shot_messages, system_message
 from app.triage.agents.prompts import Prompt
+from app.triage.agents.reports import read_report
 from app.triage.agents.state import Evidence, EvidenceReport, Task
 from app.triage.events import Agent, StepEmitter
 
@@ -292,13 +293,24 @@ async def run_specialist(
     tools: Sequence[ToolLike],
     prior: str,
     known_evidence: Mapping[str, Evidence],
+    *,
+    alerts: str = "(none)",
 ) -> tuple[EvidenceReport, dict[str, Evidence], int]:
     """Run one specialist task; returns the validated report, the new evidence and calls used."""
     agent: Agent = task.agent
-    user = f"Incident: {incident_id}\nTask: {task.model_dump_json()}\n\nPrior findings and hypotheses:\n{prior or '(none yet)'}"
+    user = f"Incident: {incident_id}\nAlerts:\n{alerts}\nTask: {task.model_dump_json()}\n\nPrior findings and hypotheses:\n{prior or '(none yet)'}"
     loop = ToolLoop(llm, emitter, incident_id, agent, tools)
     res = await loop.run(prompt, user, EvidenceReport, max_tool_calls=task.max_tool_calls, role=task.agent)
-    report = await _parse_report(llm, prompt, res.content, incident_id, agent)
+    report, left_out = await _parse_report(llm, prompt, res.content, incident_id, agent)
+    if left_out:
+        log.warning("report_items_left_out", agent=agent, count=left_out)
+        if emitter is not None:
+            await emitter.emit(
+                incident_id,
+                agent,
+                "message",
+                {"level": "warning", "text": "left out unreadable report items", "count": left_out},
+            )
     report, dropped = clean_report(report, res.evidence, known_evidence)
     report.tool_calls_used = res.tool_calls
     if dropped and emitter is not None:
@@ -313,10 +325,19 @@ async def run_specialist(
 
 async def _parse_report(
     llm: AgentLLM, prompt: Prompt, content: str, incident_id: str, agent: Agent
-) -> EvidenceReport:
+) -> tuple[EvidenceReport, int]:
+    """The report and how many unreadable items it lost; the model is asked again only when the
+    reply holds nothing usable."""
     try:
-        return EvidenceReport.model_validate_json(extract_json(content))
-    except ValueError as exc:  # pydantic ValidationError is a ValueError
+        return read_report(content, agent)
+    except ValueError as exc:
+        left_out = 0
+
+        def parse(text: str) -> EvidenceReport:
+            nonlocal left_out
+            report, left_out = read_report(text, agent)
+            return report
+
         fixed = await llm.structured(
             prompt,
             f"Your final report did not validate: {str(exc)[:1000]}\nYour reply was:\n{content[:4000]}\n"
@@ -325,8 +346,9 @@ async def _parse_report(
             role=f"{agent}_report",
             incident_id=incident_id,
             agent=agent,
+            parse=parse,
         )
-        return fixed or EvidenceReport(agent=agent)  # type: ignore[arg-type]
+        return fixed or EvidenceReport(agent=agent), left_out  # type: ignore[arg-type]
 
 
 def clean_report(
