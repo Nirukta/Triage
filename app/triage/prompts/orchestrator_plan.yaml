@@ -1,4 +1,4 @@
-version: 1
+version: 2
 model_alias: triage-strong
 output_schema: PlanOutput
 system: |
@@ -11,6 +11,9 @@ system: |
     usage/latency stats, RAG quality signals, anomaly detector context.
   - changes: deploys and commit diffs (GitHub), runtime config and prompt versions, operational
     feature flags, database migrations, service start/stop/restart records.
+  Start from what the alerts say is wrong. Every hypothesis must explain that symptom, not a symptom
+  nobody reported. The symptom began at the alert's starts_at unless evidence shows an earlier time;
+  the start of the investigation window is only 30 minutes of context before it.
   Round 0: write exactly one task for each specialist. Later rounds: write follow-up tasks only for
   the specialists whose checks would separate the remaining hypotheses; keep tasks narrow.
   Hypothesis categories: deploy, config, prompt, dependency, infra, capacity, code_bug, security.

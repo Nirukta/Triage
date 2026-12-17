@@ -142,7 +142,14 @@ class FakeStore:
                     "new_value": {"version": 2, "value": "b"},
                     "actor": "x",
                     "at": at,
-                }
+                },
+                {
+                    "subject": "env:LLM_MODEL_STRONG",
+                    "old_value": {"value": None},
+                    "new_value": {"value": "new-model"},
+                    "actor": "render",
+                    "at": at,
+                },
             ],
             "flag": [
                 {
@@ -157,7 +164,11 @@ class FakeStore:
                 {
                     "subject": "start",
                     "old_value": None,
-                    "new_value": {"action": "start", "deploy_sha": "b" * 40},
+                    "new_value": {
+                        "action": "start",
+                        "deploy_sha": "b" * 40,
+                        "reason": "settings were changed on the host (LLM_MODEL_STRONG)",
+                    },
                     "actor": "render",
                     "at": at,
                 }
@@ -296,7 +307,7 @@ async def test_telemetry_tools() -> None:
 
 
 async def test_changes_tools() -> None:
-    store, _ = evidence()
+    store, mem = evidence()
     rt = ToolRuntime(store, "inc1")
     since = (NOW - timedelta(hours=1)).isoformat()
     async with connect(changes(rt)) as s:
@@ -313,6 +324,9 @@ async def test_changes_tools() -> None:
         assert r["summary"]["migrations_added"] == ["app/migrations/versions/0007_drop.py"]
         r = await call(s, "list_config_changes", {"since": since})
         assert r["summary"]["changes"][0]["new_version"] == 2
+        host = r["summary"]["changes"][1]
+        assert (host["old_value_preview"], host["new_value_preview"]) == ("(not set)", "new-model")
+        assert any("no action can revert" in n for n in r["notes"])
         r = await call(s, "get_prompt_diff", {"key": "prompt.chat", "version_a": 1, "version_b": 2})
         assert r["summary"]["token_delta"] > 0 and "+Always quote" in r["summary"]["diff"]
         r = await call(s, "get_prompt_diff", {"key": "prompt.chat", "version_a": 1, "version_b": 9})
@@ -336,6 +350,7 @@ async def test_changes_tools() -> None:
         }
         r = await call(s, "get_service_events", {"since": since})
         assert r["summary"]["events"][0]["action"] == "start"
+        assert "settings were changed" in mem.rows[-1]["finding"]
 
 
 def test_registry_rejects_unknown_tools() -> None:

@@ -193,3 +193,28 @@ async def test_model_overrides_pick_the_alias_per_prompt_or_family() -> None:
 
     await swapped.call(plan, [{"role": "user", "content": "x"}], role="plan")
     assert client.calls[0]["alias"] == "triage-fast"
+
+
+def test_alerts_text_says_what_is_wrong() -> None:
+    """The agents must see the alert's summary, or the title and text of a manual incident."""
+    from app.triage.agents.graph import GraphState, alert_summary, alerts_text
+
+    rule = alert_summary({"annotations": {"summary": "The app process started at least twice."}})
+    manual = alert_summary({"title": "Uploads fail", "description": "Since 10:00 every PDF is rejected."})
+    assert rule == "The app process started at least twice"
+    assert manual == "Uploads fail. Since 10:00 every PDF is rejected"
+    assert alert_summary({"title": "", "signals": []}) is None
+    assert len(alert_summary({"title": "x" * 5000}) or "") == 800
+
+    alerts = [{"name": "ServiceRestarts", "source": "grafana", "summary": rule}, {"name": "Manual"}]
+    shown = alerts_text(GraphState(incident_id="i", window=W, alerts=alerts))
+    assert "What is wrong: The app process started at least twice" in shown
+    assert shown.count("What is wrong") == 1
+
+
+async def test_specialist_is_told_what_the_alerts_say() -> None:
+    script = ScriptedLLM([{"agent": "telemetry"}])
+    await run_specialist(
+        agent_llm(script), None, "i", prompts.load("telemetry"), _task(5), [], "", {}, alerts="Uploads fail"
+    )
+    assert "Uploads fail" in script.calls[0]["messages"][-1]["content"]

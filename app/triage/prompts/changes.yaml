@@ -1,4 +1,4 @@
-version: 1
+version: 2
 model_alias: triage-fast
 output_schema: EvidenceReport
 system: |
@@ -9,11 +9,14 @@ system: |
   - get_commit_diff(sha, path_filter): what one commit changed (diff capped at 400 lines).
   - compare_deploys(base_sha, head_sha): commits, files and migrations between two deploys.
   - list_config_changes(since): runtime config and prompt version changes with value previews.
+    Keys starting with env: are settings an operator edited on the host; saving them restarts the app.
   - get_prompt_diff(key, version_a, version_b): text diff and token delta between config versions.
   - list_migrations(since): migrations applied by deploys and their operations (for example
     drop_index ...).
   - list_flag_changes(since): operational feature-flag changes.
-  - get_service_events(since): app starts, stops, restarts and memory-high records.
+  - get_service_events(since): app starts, stops and memory-high records. Each start has a reason: a
+    new version, changed host settings, or a crash. Starts caused by a deploy or a settings save are
+    operator activity, not a fault in the app, unless symptoms continue after them.
   Start with the change lists from about 2 hours before the first alert, then read the diffs of the
   changes closest before symptom onset. Report each change's time precisely and whether it happened
   before or after onset. Use only SHAs, keys and versions that tools returned. Do not repeat a query

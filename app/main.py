@@ -43,6 +43,7 @@ from app.quill import routes as quill_routes
 from app.quill.faults import api_fault_middleware, install_db_delay
 from app.quill.sampler import probe_fallback, run_sampler
 from app.quill_ops import routes as ops_routes
+from app.quill_ops.boot import current_environment, settings_snapshot
 from app.wiring import Services, build_services
 
 log = get_logger(__name__)
@@ -198,7 +199,12 @@ async def startup(app: FastAPI, services: Services) -> TaskSupervisor | None:
     await services.ops.refresh()
     for hook in services.extra.get("startup_hooks", []):
         await hook()
-    boot = await services.ops.record_boot(settings.deploy_sha, alembic_head)
+    boot = await services.ops.record_boot(
+        settings.deploy_sha,
+        alembic_head,
+        settings=settings_snapshot(current_environment()),
+        instance=os.environ.get("RENDER_INSTANCE_ID"),
+    )
     METRICS.add("app_starts")
     fallback_up = await probe_fallback(services.llm_settings)
     METRICS.set("dependency_up", 1 if fallback_up else 0, name="fallback")
@@ -211,6 +217,7 @@ async def startup(app: FastAPI, services: Services) -> TaskSupervisor | None:
         env=settings.env,
         deploy_sha=settings.deploy_sha,
         previous_sha=boot.get("previous_sha"),
+        reason=boot.get("reason"),
         demo_mode=settings.demo_mode,
         config={k: v["version"] for k, v in (await services.ops.active_config()).items()},
     )

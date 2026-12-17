@@ -15,7 +15,7 @@ Edges out of `decide`, `validate`, `conclude`, `propose`, `await_approval` and `
 import json
 import operator
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -56,6 +56,8 @@ SUPPORT_THRESHOLD = 0.75
 PROPOSAL_TTL = timedelta(minutes=30)
 MAX_PROPOSALS = 2  # the first plus "max one more proposal per incident"
 WINDOW_LEAD = timedelta(minutes=30)
+ALERT_SUMMARY_MAX_CHARS = 800
+HOST_SETTING_PREFIX = "env:"  # config records of settings saved on the host (app/quill_ops/boot.py)
 
 
 def merge_evidence(a: dict[str, Evidence], b: dict[str, Evidence]) -> dict[str, Evidence]:
@@ -135,14 +137,28 @@ def evidence_text(evidence: dict[str, Evidence], limit: int = 60) -> str:
     return "\n".join(f"- {e.id} ({e.source}/{e.tool}) {e.finding}" for e in items) or "(none)"
 
 
+def alert_summary(payload: Mapping[str, Any]) -> str | None:
+    """What an alert says is wrong: the rule's summary, or the title and text of a manual incident."""
+    annotations = payload.get("annotations") or {}
+    parts = [annotations.get("summary") or payload.get("title"), payload.get("description")]
+    said = ". ".join(str(p).strip().rstrip(".") for p in parts if p and str(p).strip())
+    return said[:ALERT_SUMMARY_MAX_CHARS] or None
+
+
 def alerts_text(state: GraphState) -> str:
     lines = [
         f"- {a.get('name')} [{a.get('source')}, {a.get('severity')}] starts_at={a.get('starts_at')} labels={a.get('labels')}"
+        + (f"\n  What is wrong: {a['summary']}" if a.get("summary") else "")
         for a in state.alerts
     ]
     if state.anomaly_signals:
         lines.append("Anomaly signals (ranked): " + json.dumps(state.anomaly_signals[:5], default=str))
     return "\n".join(lines) or "(none)"
+
+
+def targets_host_setting(proposal: ProposedAction) -> bool:
+    """A setting saved on the host: only an operator can change it, so no action may be proposed."""
+    return str(proposal.params.get("key", "")).startswith(HOST_SETTING_PREFIX)
 
 
 def window_text(state: GraphState) -> str:
@@ -199,14 +215,21 @@ def route_after_verify(state: GraphState) -> str:
 def decide_route(
     state: GraphState, budgets: Budgets, exhausted: str | None, validator_enabled: bool
 ) -> dict[str, Any]:
-    """The `decide` node's pure logic."""
-    if exhausted:
-        return {"route": "conclude", "stop_reason": f"budget:{exhausted}"}
+    """The `decide` node's pure logic.
+
+    A spent budget stops the investigation, but a supported answer still gets its one evidence check:
+    without it the incident could only end as inconclusive, however good the answer is.
+    """
     top = best_hypothesis(state.hypotheses)
-    if top is not None and top.status == "supported" and top.confidence >= SUPPORT_THRESHOLD:
-        if top.id in state.validated:
-            return {"route": "conclude"}
-        return {"route": "validate"}
+    ready = top is not None and top.status == "supported" and top.confidence >= SUPPORT_THRESHOLD
+    checked = top is not None and top.id in state.validated
+    if exhausted:
+        stop = f"budget:{exhausted}"
+        if ready and not checked and not state.validation_failures:
+            return {"route": "validate", "stop_reason": stop}
+        return {"route": "conclude", "stop_reason": stop}
+    if ready:
+        return {"route": "conclude" if checked else "validate"}
     if state.round + 1 < budgets.rounds:
         return {"route": "plan", "round": state.round + 1}
     return {"route": "conclude", "stop_reason": "rounds"}
@@ -328,7 +351,7 @@ def build_graph(deps: AgentDeps) -> StateGraph[GraphState]:
                     "labels": labels,
                     "starts_at": starts_at.isoformat(),
                     "severity": labels.get("severity"),
-                    "summary": (p.get("annotations") or {}).get("summary"),
+                    "summary": alert_summary(p),
                 }
             )
             if source == "anomaly":
@@ -368,7 +391,7 @@ def build_graph(deps: AgentDeps) -> StateGraph[GraphState]:
                 log.warning("recall_logs_failed", error_type=type(exc).__name__)
         query = " ".join(
             [
-                *(a["name"] for a in state.alerts),
+                *(f"{a['name']} {a.get('summary') or ''}".strip() for a in state.alerts),
                 *(str(s.get("name")) for s in state.anomaly_signals[:5]),
                 *templates,
             ]
@@ -467,6 +490,7 @@ def build_graph(deps: AgentDeps) -> StateGraph[GraphState]:
                 deps.tools.get(agent, ()),
                 prior_summary(state.evidence, hypotheses_text(state.hypotheses)),
                 state.evidence,
+                alerts=alerts_text(state),
             )
             await emit(
                 state.incident_id,
@@ -592,7 +616,7 @@ def build_graph(deps: AgentDeps) -> StateGraph[GraphState]:
             return {"validated": [*state.validated, top.id], "route": "decide"}
         failures = dict(state.validation_failures)
         failures[top.id] = failures.get(top.id, 0) + 1
-        if failures[top.id] == 1 and deps.agent_mode == "multi":
+        if failures[top.id] == 1 and deps.agent_mode == "multi" and not deps.tracker.exhausted():
             return {"validation_failures": failures, "validator_feedback": verdict.reasons, "route": "assess"}
         demoted = [
             h.model_copy(update={"status": "open", "confidence": min(h.confidence, 0.6)})
@@ -647,6 +671,8 @@ def build_graph(deps: AgentDeps) -> StateGraph[GraphState]:
         if diagnosed and top is not None and ranked and ranked[0].id != top.id:
             ranked = [top, *[h for h in ranked if h.id != top.id]][:3]
         proposal = out.proposal if diagnosed and state.proposals_made < MAX_PROPOSALS else None
+        if proposal is not None and targets_host_setting(proposal):
+            proposal = None
         decision = IncidentDecision(
             outcome="diagnosed" if diagnosed else "inconclusive",
             ranked=ranked,

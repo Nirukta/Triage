@@ -64,11 +64,11 @@ Smaller choices made at the end:
 
 ## Known limitations and open items
 
-These need the deployed service, time or a person:
+The app is deployed on Render and investigates live alerts. These still need time or a person:
 
-- **Not yet run live:** deployment on Render, 24 h of loadgen, the 16 scenarios' live
-  inject/reset checks (`make chaos-live`), the 144-case live benchmark, ablations, the Quill RAG
-  evaluation, R5–R7, and the detector evaluation (needs 7 clean days of traffic first).
+- **Not yet run live:** the 16 scenarios' inject/reset checks (`make chaos-live`), the 48-case live
+  benchmark (16 scenarios × 3 variants, one run each), ablations, the Quill RAG evaluation, R5–R7,
+  and the detector evaluation (needs 7 clean days of traffic first).
   `docs/evaluation.md` and the README results table say "pending" until then.
 - **Human steps:** approve the demo corpus; review the runbooks for leakage; fill in real prices
   in `app/common/pricing.yaml`; label 60 eval outcomes for kappa; mark 6–8 incidents as replay
@@ -78,6 +78,12 @@ These need the deployed service, time or a person:
 - **Browser tests:** the replay playback test needs a replay seed, and the approval test needs
   `E2E_APPROVAL_INCIDENT` and `E2E_APPROVER_LOGIN` (a live incident awaiting approval in a test
   environment). The other four pass locally.
+- **What Triage cannot see on the host:** a settings save is recorded when the app next starts, so a
+  deploy that crashes before startup leaves no record, and replacing one secret with another shows
+  only as a restart (secret values are never stored).
+- **Local runs share the Grafana stack with the live site.** Alerts and agent queries do not filter by
+  environment, so a failure injected on a laptop can open an incident on the live site. Unset
+  `OTEL_EXPORTER_OTLP_ENDPOINT` locally before breaking anything.
 - **Replay evaluation** cannot measure detection or recovery, and allows every policy (it never
   executes anything).
 - **Free tiers:** 512 MB and 0.1 CPU on Render, daily LLM request budgets, Grafana Cloud series

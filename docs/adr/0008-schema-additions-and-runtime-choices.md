@@ -122,6 +122,19 @@ settle. Each choice below is the smallest change that keeps the spec's intent.
     stores dashboard counts them in Loki.
 29. **Jobs for a deleted incident complete without retrying**, and a failed job's error names the
     innermost exceptions of an exception group instead of "unhandled errors in a TaskGroup".
+30. **Each start records why it happened.** Agents cannot read the Render API, so the app stores a
+    snapshot of its host settings at every boot and compares it with the previous one
+    (`app/quill_ops/boot.py`). A changed setting becomes a config record with an `env:` key. Only
+    listed settings are read, and credentials are stored as "set", never as values.
+
+### Investigation
+
+31. **A spent token budget still allows one evidence check.** The spec jumps straight to `conclude`.
+    One round of both specialists can use more than 150,000 tokens, so a supported answer was never
+    validated and every such incident ended as inconclusive.
+32. **Specialist reports are repaired, not rejected.** Known near misses ("supported" for
+    "supports") are corrected and an invalid item is left out; the model is asked again only when the
+    reply holds nothing usable (`app/triage/agents/reports.py`).
 
 ## Consequences
 
