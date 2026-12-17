@@ -80,7 +80,15 @@ def test_rule_payload_shape_and_own_label() -> None:
     refs = [d["refId"] for d in payload["data"]]
     assert refs == ["A", "B", "COND"]
     assert payload["data"][0]["datasourceUid"] == "prom-uid"
-    assert payload["data"][-1]["model"]["expression"] == "$A > 3 || $B > 0.8"
+    assert payload["data"][-1]["model"]["expression"] == "$A > 3 || $B > 2.5"
+
+
+def test_ratios_and_quantiles_drop_nan_so_quiet_periods_do_not_fire() -> None:
+    for group in push.load_groups():
+        for rule in group.rules:
+            for expr in rule.queries.values():
+                if "histogram_quantile(" in expr or "/ sum" in expr:
+                    assert ">= 0" in expr, rule.title
 
 
 def test_restart_rule_uses_shared_query() -> None:

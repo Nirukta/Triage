@@ -16,7 +16,7 @@ from typing import Any, Protocol
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.common.jobs import Job
+from app.common.jobs import DEFAULT_MAX_ATTEMPTS, Job
 from app.common.logging import get_logger
 from app.triage.events import StepEmitter
 
@@ -57,13 +57,37 @@ async def incident_exists(engine: AsyncEngine, incident_id: str) -> bool:
         )
 
 
-async def handle_investigate(engine: AsyncEngine, investigator: Investigator, job: Job) -> None:
+async def give_up(engine: AsyncEngine, emitter: StepEmitter, incident_id: str, exc: Exception) -> None:
+    """End an investigation that failed on its last attempt, so it does not stay open for ever
+    (an open incident also pauses the anomaly detector)."""
+    from app.triage.api import service
+
+    async with engine.begin() as conn:
+        await service.set_incident_status(conn, incident_id, "inconclusive")
+    await emitter.emit(
+        incident_id,
+        "system",
+        "error",
+        {"error": "investigation_failed", "detail": f"{type(exc).__name__}: {exc}"[:500]},
+    )
+    await emitter.status(incident_id, "inconclusive")
+    log.error("investigation_gave_up", incident_id=incident_id, error_type=type(exc).__name__)
+
+
+async def handle_investigate(
+    engine: AsyncEngine, investigator: Investigator, emitter: StepEmitter, job: Job
+) -> None:
     incident_id = str(job.payload["incident_id"])
     if not await incident_exists(engine, incident_id):
         log.warning("job_incident_missing", kind=job.kind, incident_id=incident_id)
         return  # deleted incident: retrying cannot help
     async with incident_lock(engine, incident_id):
-        await investigator.investigate(incident_id)
+        try:
+            await investigator.investigate(incident_id)
+        except Exception as exc:
+            if job.attempts >= DEFAULT_MAX_ATTEMPTS:
+                await give_up(engine, emitter, incident_id, exc)
+            raise
 
 
 async def handle_resume(engine: AsyncEngine, investigator: Investigator, job: Job) -> None:

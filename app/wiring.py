@@ -303,7 +303,7 @@ def build_triage(services: Services, db: DatabaseSettings | None) -> TriageConte
         )
 
     async def on_investigate(job: Job) -> None:
-        await worker.handle_investigate(services.engine, investigator, job)
+        await worker.handle_investigate(services.engine, investigator, emitter, job)
 
     async def on_resume(job: Job) -> None:
         await worker.handle_resume(services.engine, investigator, job)
