@@ -84,7 +84,7 @@ jobs:
           if [ "$redteam" = false ]; then
             echo "::warning::No red-team recordings in eval/cassettes/redteam, so the red-team replay did not run."
           fi
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         if: steps.changed.outputs.any == 'true'
         with:
           enable-cache: true
