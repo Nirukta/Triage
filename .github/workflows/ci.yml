@@ -180,10 +180,13 @@ jobs:
         run: |
           uv export --frozen --no-dev --all-packages --no-emit-workspace --format requirements-txt -o requirements.txt
           # orjson 3.13.0 (via langgraph and langsmith) has four advisories with no fixed release
-          # yet (2026-12). The app never calls orjson itself. Drop these ignores once a fix ships.
+          # yet (2026-12). The app never calls orjson itself. pillow 13.0.0 (via matplotlib, used only
+          # for the evaluation report's charts) has CVE-2026-137940 in ImageMath, which nothing here
+          # uses; no fixed release yet (2026-12). Drop these ignores once fixes ship.
           uvx pip-audit --strict --disable-pip -r requirements.txt \
             --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
-            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
