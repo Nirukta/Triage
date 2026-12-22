@@ -21,8 +21,8 @@ from typing import Any
 
 from opentelemetry import propagate, trace
 
-from app.common.jobs import HEARTBEAT_INTERVAL_S, Job, JobQueue
-from app.common.logging import get_logger
+from app.common.jobs import HEARTBEAT_INTERVAL_S, QUILL_QUEUE, Job, JobQueue
+from app.common.logging import get_logger, service_scope
 from app.common.tasks import sleep_or_stop
 
 log = get_logger(__name__)
@@ -33,6 +33,7 @@ POLL_INTERVAL_S = 1.0
 REQUEUE_EVERY_S = 60.0
 RUNNER_HEARTBEAT_S = 60.0
 DEFAULT_CONCURRENCY = 2
+SERVICE_BY_QUEUE = {QUILL_QUEUE: "quill-api"}  # other queues log under the process default
 
 
 def trace_carrier() -> dict[str, str]:
@@ -123,6 +124,10 @@ class JobRunner:
         return False
 
     async def _execute(self, job: Job) -> None:
+        with service_scope(SERVICE_BY_QUEUE.get(job.queue)):
+            await self._execute_scoped(job)
+
+    async def _execute_scoped(self, job: Job) -> None:
         try:
             handler = self._handlers.get(job.kind)
             heartbeat = asyncio.create_task(self._heartbeat(job.id))

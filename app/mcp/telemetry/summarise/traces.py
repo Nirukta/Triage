@@ -2,7 +2,8 @@
 """Trace summaries (spec section 8, `query_traces` / `get_trace`).
 
 Tempo returns OTLP JSON (`batches` or `resourceSpans`); spans are flattened with their service
-name. The critical path follows, from the root, the child that finishes last; `self_ms` is the
+name (the span's own `service` attribute when it has one, because one process hosts several
+services). The critical path follows, from the root, the child that finishes last; `self_ms` is the
 span's duration minus the union of its children's time.
 """
 
@@ -94,12 +95,13 @@ def flatten(trace: dict[str, Any]) -> list[Span]:
         )
         for scope in batch.get("scopeSpans") or batch.get("instrumentationLibrarySpans") or []:
             for s in scope.get("spans", []):
+                own = _attrs(s.get("attributes"), ("service",)).get("service")
                 spans.append(
                     Span(
                         span_id=str(s.get("spanId", "")),
                         parent_id=s.get("parentSpanId") or None,
                         name=str(s.get("name", "")),
-                        service=service,
+                        service=str(own or service),
                         start_ns=int(s.get("startTimeUnixNano", 0)),
                         end_ns=int(s.get("endTimeUnixNano", 0)),
                         error=_is_error(s),
@@ -186,7 +188,8 @@ def search_brief(hit: dict[str, Any]) -> dict[str, Any]:
             attrs = _attrs(s.get("attributes"), None)
             brief = {
                 "name": s.get("name", ""),
-                "service": attrs.pop("service.name", hit.get("rootServiceName", "")),
+                "service": attrs.pop("service", None)
+                or attrs.pop("service.name", hit.get("rootServiceName", "")),
                 "duration_ms": round(int(s.get("durationNanos", 0)) / 1e6, 2),
                 "attrs": {k: v for k, v in attrs.items() if k in KEEP_ATTRS or k == "status"},
             }

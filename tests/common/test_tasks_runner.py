@@ -98,3 +98,35 @@ async def test_runner_caps_concurrent_jobs_at_two() -> None:
     await asyncio.wait_for(task, 5)
     assert sorted(done) == list(range(6))
     assert peak == 2
+
+
+async def test_quill_jobs_log_as_quill_and_triage_jobs_as_triage() -> None:
+    from app.common.jobs import Job, JobQueue
+    from app.common.logging import current_service
+    from app.common.runner import JobRunner
+
+    pending = [Job(1, "quill", "k", {}, 1), Job(2, "triage", "k", {}, 1)]
+    seen: dict[str, str | None] = {}
+    stop = asyncio.Event()
+
+    class Queue:
+        async def claim(self, _name: str) -> Job | None:
+            return pending.pop(0) if pending else None
+
+        async def complete(self, job_id: int) -> None:
+            return None
+
+        async def heartbeat(self, job_id: int) -> None:
+            return None
+
+        async def requeue_stale(self) -> int:
+            return 0
+
+    async def handler(job: Job) -> None:
+        seen[job.queue] = current_service()
+        if len(seen) == 2:
+            stop.set()
+
+    runner = JobRunner(cast(JobQueue, Queue()), {"k": handler}, ["quill", "triage"])
+    await asyncio.wait_for(runner.run(stop), 10)
+    assert seen == {"quill": "quill-api", "triage": None}

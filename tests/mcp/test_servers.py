@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -238,9 +238,9 @@ async def call(session: ClientSession, tool: str, args: dict[str, Any]) -> dict[
     return cast(dict[str, Any], json.loads(text))
 
 
-def telemetry(rt: ToolRuntime) -> FastMCP:
+def telemetry(rt: ToolRuntime, api: Callable[[httpx.Request], Any] = telemetry_api) -> FastMCP:
     src = sources()
-    t = json_transport(telemetry_api)
+    t = json_transport(api)
     deps = telemetry_server.TelemetryDeps(
         engine=cast(AsyncEngine, None),
         prometheus=Prometheus(src, t),
@@ -304,6 +304,25 @@ async def test_telemetry_tools() -> None:
     assert len(mem.rows) == 7
     for row in mem.rows:
         assert len(json.dumps(row["summary"]).split()) < 1500
+
+
+async def test_error_log_search_falls_back_to_warnings() -> None:
+    queries: list[str] = []
+
+    def api(request: httpx.Request) -> Any:
+        query = dict(request.url.params).get("query", "")
+        if request.url.path.endswith("/loki/api/v1/query_range"):
+            queries.append(query)
+            if "warn" not in query:
+                return {"data": {"result": []}}
+        return telemetry_api(request)
+
+    store, _ = evidence()
+    async with connect(telemetry(ToolRuntime(store, "inc1"), api)) as s:
+        r = await call(s, "query_logs", {"service": "quill-api", "logql": None, "level": "error", **W})
+    assert r["summary"]["level_counts"] == {"error": 0, "warning": 5, "info": 0}
+    assert "warn" not in queries[0] and "warn" in queries[1]
+    assert "these are the warnings" in json.dumps(r)
 
 
 async def test_changes_tools() -> None:

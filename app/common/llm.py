@@ -324,6 +324,7 @@ class LLMClient:
         self._sleep = sleep
         self._now = now
         self._max_retries = max_retries
+        self._unpriced: set[str] = set()
         self.fault_hook = fault_hook
 
     def _apply_request_options(self, alias: str, kwargs: dict[str, Any]) -> None:
@@ -590,7 +591,9 @@ class LLMClient:
     def _cost(self, model: str, tokens_in: int, tokens_out: int) -> float:
         cost = self._prices.cost_usd(model, tokens_in, tokens_out)
         if cost is None:
-            log.warning("pricing_missing", model=model)
+            if model not in self._unpriced:  # once per process, so it cannot bury real warnings
+                self._unpriced.add(model)
+                log.warning("pricing_missing", model=model)
             return 0.0
         return cost
 

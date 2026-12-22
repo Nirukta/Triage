@@ -5,18 +5,22 @@ Every line carries `ts`, `level`, `service`, `event`, `trace_id`, `span_id`, `de
 Never log secrets, document text or full prompts.
 
 `service` is the logical service of the module that logged (`quill-api`, `quill-ops`, `triage`,
-`loadgen`, `anomaly-detector`), since one process hosts them all. Lines go to stdout and, once
+`loadgen`, `anomaly-detector`), since one process hosts them all. Shared modules (`app.common`: LLM,
+database, jobs) log under the service they are working for, set with `service_scope` around each
+request and job. Lines go to stdout and, once
 `telemetry.setup()` has installed a sink, to the OpenTelemetry log bridge (Loki), with `service`,
 `event` and `level` as log attributes so LogQL can filter without parsing.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import sys
 import threading
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Generator, MutableMapping
+from contextvars import ContextVar
 from typing import Any
 
 import structlog
@@ -45,6 +49,24 @@ _LEVELS = {
     "fatal": logging.CRITICAL,
 }
 _sink: logging.Handler | None = None
+_current_service: ContextVar[str | None] = ContextVar("current_service", default=None)
+
+
+@contextlib.contextmanager
+def service_scope(service: str | None) -> Generator[None]:
+    """Work done inside belongs to `service` (tasks started inside inherit it); None changes nothing."""
+    if service is None:
+        yield
+        return
+    token = _current_service.set(service)
+    try:
+        yield
+    finally:
+        _current_service.reset(token)
+
+
+def current_service() -> str | None:
+    return _current_service.get()
 
 
 def set_log_sink(handler: logging.Handler | None) -> None:
@@ -58,7 +80,7 @@ def service_for_module(name: str | None, default: str) -> str:
         for prefix, service in SERVICE_BY_MODULE:
             if name == prefix or name.startswith(prefix + "."):
                 return service
-    return default
+    return _current_service.get() or default
 
 
 class _DualLogger:
