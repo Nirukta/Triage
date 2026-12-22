@@ -58,6 +58,9 @@ MAX_PROPOSALS = 2  # the first plus "max one more proposal per incident"
 WINDOW_LEAD = timedelta(minutes=30)
 ALERT_SUMMARY_MAX_CHARS = 800
 HOST_SETTING_PREFIX = "env:"  # config records of settings saved on the host (app/quill_ops/boot.py)
+CHANGE_CATEGORIES = frozenset({"deploy", "config", "prompt"})
+CHANGE_SOURCES = frozenset({"git", "config", "flags", "migrations", "containers"})
+UNRECORDED_CHANGE_CAP = 0.5
 
 
 def merge_evidence(a: dict[str, Evidence], b: dict[str, Evidence]) -> dict[str, Evidence]:
@@ -169,13 +172,22 @@ def keep_existing_ids(h: Hypothesis, evidence: dict[str, Evidence]) -> Hypothesi
     return h.model_copy(update={"evidence_ids": [e for e in dict.fromkeys(h.evidence_ids) if e in evidence]})
 
 
+def cap_unrecorded_change(h: Hypothesis, evidence: dict[str, Evidence]) -> Hypothesis:
+    """An open theory that blames a change nobody recorded must not outrank one that has evidence."""
+    if h.status != "open" or h.category not in CHANGE_CATEGORIES or h.confidence <= UNRECORDED_CHANGE_CAP:
+        return h
+    if any(evidence[e].source in CHANGE_SOURCES for e in h.evidence_ids if e in evidence):
+        return h
+    return h.model_copy(update={"confidence": UNRECORDED_CHANGE_CAP})
+
+
 def merge_hypotheses(
     old: Sequence[Hypothesis], new: Sequence[Hypothesis], evidence: dict[str, Evidence]
 ) -> list[Hypothesis]:
     """New versions replace old ones by ID; hypotheses the model left out are kept unchanged."""
     by_id = {h.id: h for h in old}
     for h in new:
-        by_id[h.id] = keep_existing_ids(h, evidence)
+        by_id[h.id] = cap_unrecorded_change(keep_existing_ids(h, evidence), evidence)
     return list(by_id.values())
 
 
@@ -381,7 +393,7 @@ def build_graph(deps: AgentDeps) -> StateGraph[GraphState]:
                                 "logql": None,
                                 "start": state.window[0].isoformat(),
                                 "end": state.window[1].isoformat(),
-                                "level": None,
+                                "level": "warning",
                             }
                         )
                     )

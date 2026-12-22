@@ -129,6 +129,21 @@ def test_merge_keeps_old_and_drops_unknown_evidence_ids() -> None:
     assert merged[0].evidence_ids == ["ev1"]
 
 
+def test_open_theory_about_an_unrecorded_change_is_capped() -> None:
+    ev = {
+        "m1": Evidence(id="m1", source="metrics", tool="t", query="q", finding="prompt_version v1"),
+        "c1": Evidence(id="c1", source="config", tool="t", query="q", finding="prompt.chat changed"),
+    }
+
+    def merged(ids: list[str], status: str = "open") -> float:
+        new = h("a", status, 0.75).model_copy(update={"category": "prompt", "evidence_ids": ids})
+        return merge_hypotheses([], [new], ev)[0].confidence
+
+    assert merged(["m1"]) == 0.5
+    assert merged(["m1", "c1"]) == 0.75
+    assert merged(["m1"], "supported") == 0.75  # the validator judges supported answers
+
+
 def test_host_settings_are_never_proposed_for_revert() -> None:
     def revert(key: str) -> ProposedAction:
         return ProposedAction(

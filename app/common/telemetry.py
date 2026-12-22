@@ -5,6 +5,8 @@
   shows up as a new series (`APP_STARTS_15M` counts them; counters alone cannot show it).
 - Traces: `BatchSpanProcessor`; `KeepSampler` keeps every `job.*`, `agent.*`, `llm.*` (and the
   other manual span families) and 20% of plain HTTP request traces.
+- Every span of Quill work carries a `service` attribute (`quill-api`, `quill-ops`), because the one
+  process reports a single `service.name` for both apps.
 - Metrics: `PeriodicExportingMetricReader` every 60 s. Instruments are created in
   `app/common/metrics.py`; only names in its catalogue are exported (allowlist view).
 - Logs: structlog lines go through the stdlib logging bridge to `BatchLogRecordProcessor`.
@@ -26,6 +28,7 @@ from urllib.parse import unquote
 from opentelemetry import metrics, trace
 from opentelemetry.context import Context
 from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import Span, SpanProcessor
 from opentelemetry.sdk.trace.sampling import (
     Decision,
     ParentBased,
@@ -36,7 +39,7 @@ from opentelemetry.sdk.trace.sampling import (
 from opentelemetry.trace import Link, NonRecordingSpan, SpanContext, SpanKind, TraceFlags
 from opentelemetry.util.types import Attributes
 
-from app.common.logging import set_log_sink
+from app.common.logging import current_service, set_log_sink
 from app.common.settings import ServiceSettings
 
 HTTP_SAMPLE_RATIO = 0.2
@@ -75,6 +78,15 @@ class KeepSampler(Sampler):
 
     def get_description(self) -> str:
         return "KeepSampler"
+
+
+class ServiceAttributeProcessor(SpanProcessor):
+    """Copies the logical service of the running request or job onto each span."""
+
+    def on_start(self, span: Span, parent_context: Context | None = None) -> None:
+        service = current_service()
+        if service is not None:
+            span.set_attribute("service", service)
 
 
 def parse_otlp_headers(raw: str | None) -> dict[str, str]:
@@ -137,6 +149,7 @@ def setup(service_name: str, settings: ServiceSettings | None = None) -> bool:
     )
 
     tracer_provider = TracerProvider(resource=resource, sampler=KeepSampler())
+    tracer_provider.add_span_processor(ServiceAttributeProcessor())
     tracer_provider.add_span_processor(
         BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{endpoint}/v1/traces", headers=headers))
     )

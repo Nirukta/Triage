@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.common.metrics import APP_STARTS_15M
 from app.mcp.telemetry.clients.grafana import Loki, Prometheus, Tempo
+from app.mcp.telemetry.selectors import log_query, severity_filter, trace_query
 from app.mcp.telemetry.summarise import logs as log_sum
 from app.mcp.telemetry.summarise import metrics as metric_sum
 from app.mcp.telemetry.summarise import traces as trace_sum
@@ -203,20 +204,28 @@ def build_server(deps: TelemetryDeps, rt: ToolRuntime) -> FastMCP:
 
         Use to find new or surging error messages and their exact text. Do not use for numeric
         trends (use metrics) or request timing (use traces). logql may be null for all the
-        service's logs, or a full LogQL selector with filters.
+        service's logs, or a full LogQL query such as
+        {service_name=~".+"} | service="quill-api" | event="llm_rate_limited".
+        level is the lowest severity to include: "warning" (warnings and errors; provider refusals
+        and slow queries are warnings), "error", or null for every line.
         Example: query_logs(service="quill-api", logql=null, start="2026-01-01T10:00:00Z",
-        end="2026-01-01T10:30:00Z", level="error")
+        end="2026-01-01T10:30:00Z", level="warning")
         """
 
         async def body(notes: list[str]) -> Outcome:
             s, e = clip_window(start, end, notes)
-            query = logql or f'{{service_name=~".+"}} | service="{service}"'
-            if level:
-                query += f' | severity_text=~"(?i){level}.*"'
-            inc_lines, base_lines = await asyncio.gather(
-                deps.loki.query_range(query, s, e, INCIDENT_LOG_LINES),
-                deps.loki.query_range(query, s - (e - s), s, BASELINE_LOG_LINES),
-            )
+            base_query = log_query(service, logql)
+            severity = severity_filter(level)
+            query = base_query + severity
+            inc_lines = await deps.loki.query_range(query, s, e, INCIDENT_LOG_LINES)
+            if not inc_lines and severity and severity != severity_filter("warning"):
+                query = base_query + severity_filter("warning")
+                inc_lines = await deps.loki.query_range(query, s, e, INCIDENT_LOG_LINES)
+                if inc_lines:
+                    notes.append("no error lines matched, so these are the warnings")
+            if not inc_lines:
+                notes.append("no lines matched; level=null returns every line of the service")
+            base_lines = await deps.loki.query_range(query, s - (e - s), s, BASELINE_LOG_LINES)
             truncated = len(inc_lines) >= INCIDENT_LOG_LINES
             if truncated:
                 notes.append(f"only the newest {INCIDENT_LOG_LINES} lines were fetched")
@@ -250,14 +259,17 @@ def build_server(deps: TelemetryDeps, rt: ToolRuntime) -> FastMCP:
 
         Use to see where time goes or which span fails (DB, retrieval, LLM). Do not use for
         rates or ratios (use metrics). The 5 slowest matches are fetched in full.
-        Example: query_traces(traceql='{ resource.service.name = "quill-api" && duration > 2s }',
+        Useful filters: name = "chat" (one answer), name = "llm.generate", span.service = "quill-api",
+        span.http.route, status = error, duration.
+        Example: query_traces(traceql='{ span.service = "quill-api" && duration > 2s }',
         start="2026-01-01T10:00:00Z", end="2026-01-01T10:30:00Z", limit=10)
         """
 
         async def body(notes: list[str]) -> Outcome:
             s, e = clip_window(start, end, notes)
             n = max(1, min(limit, MAX_TRACES))
-            hits = await deps.tempo.search(traceql, s, e, n)
+            query = trace_query(traceql)
+            hits = await deps.tempo.search(query, s, e, n)
             if not hits:
                 raise ToolFailure("not_found", "no traces matched; widen the window or relax the TraceQL")
             hits.sort(key=lambda h: int(h.get("durationMs", 0) or 0), reverse=True)
@@ -278,7 +290,7 @@ def build_server(deps: TelemetryDeps, rt: ToolRuntime) -> FastMCP:
                 finding=f"{len(hits)} traces, {errors} with errors; slowest {briefs[0]['duration_ms']} ms ({briefs[0]['root']})",
                 truncated=len(hits) >= n,
                 window=(s, e),
-                query=traceql,
+                query=query,
             )
 
         return await rt.run(

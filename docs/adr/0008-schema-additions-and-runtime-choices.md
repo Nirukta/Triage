@@ -135,6 +135,12 @@ settle. Each choice below is the smallest change that keeps the spec's intent.
 32. **Specialist reports are repaired, not rejected.** Known near misses ("supported" for
     "supports") are corrected and an invalid item is left out; the model is asked again only when the
     reply holds nothing usable (`app/triage/agents/reports.py`).
+33. **Shared code logs under the app it works for.** One process hosts both apps, so the LLM and
+    database modules cannot tell who called them. Each request and job sets its service
+    (`service_scope`), which labels its log lines and adds a `service` attribute to its spans.
+    `query_logs` treats `level` as a minimum severity and shows warnings when there are no errors.
+34. **An open theory that blames an unrecorded change is capped at 0.5.** A deploy, config or prompt
+    cause with no evidence from the changes tools must not outrank one that has evidence.
 
 ## Consequences
 
