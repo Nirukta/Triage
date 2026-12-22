@@ -64,7 +64,7 @@ jobs:
       GRAFANA_PROM_USER: ${{ secrets.GRAFANA_PROM_USER }}
       GRAFANA_READ_TOKEN: ${{ secrets.GRAFANA_READ_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true

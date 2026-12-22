@@ -64,7 +64,7 @@ jobs:
       LLM_REQUEST_OPTIONS: ${{ vars.LLM_REQUEST_OPTIONS || '{}' }}
       LOADGEN_ENABLED: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: What can be evaluated?
